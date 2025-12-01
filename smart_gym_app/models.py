@@ -21,3 +21,15 @@ class MembershipPlan(models.Model):
     updated_at = models.DateTimeField(null=True, blank=True)
     plan_type = models.CharField(max_length=45, null=True, blank=True)
     sessions_count = models.IntegerField(null=True, blank=True)
+
+
+class Membership(models.Model):
+    id = models.IntegerField(primary_key=True)
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING, null=True, blank=True)
+    plan = models.ForeignKey(MembershipPlan, on_delete=models.DO_NOTHING, null=True, blank=True)
+    start_date = models.DateTimeField(null=True, blank=True)
+    end_date = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=45, null=True, blank=True)
+    created_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(null=True, blank=True)
+    remaining_sessions = models.IntegerField(null=True, blank=True)
