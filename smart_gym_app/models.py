@@ -1,4 +1,7 @@
+import re
 from django.db import models
+from datetime import date
+
 
 class User(models.Model):
     full_name = models.CharField(max_length=100, null=True, blank=True)
@@ -68,3 +71,33 @@ class Attendance(models.Model):
     status = models.CharField(max_length=45, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+def register_validator(postData):
+    errors = {}
+    EMAIL_REGEX = re.compile(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')
+    PHONE_REGEX = re.compile(r'^\+?[0-9]{10,15}$')  # Simple phone validation (10-15 digits, optional +)
+    today = date.today()
+
+    if 'full_name' in postData and (len(postData['full_name']) < 2 or not postData['full_name'].replace(' ', '').isalpha()):
+        errors['full_name'] = "Full name must be at least 2 letters and contain only letters."
+
+    if 'email' in postData:
+        if not EMAIL_REGEX.match(postData['email']):
+            errors['email'] = "Invalid email format."
+        elif User.objects.filter(email=postData['email']).exists():
+            errors['email_unique'] = "Email already registered."
+
+    if 'password' in postData and len(postData['password']) < 8:
+        errors['password'] = "Password must be at least 8 characters."
+
+    if 'password' in postData and 'confirm_pw' in postData and postData['password'] != postData['confirm_pw']:
+        errors['confirm_pw'] = "Passwords do not match."
+
+    if 'phone' in postData and not PHONE_REGEX.match(postData['phone']):
+        errors['phone'] = "Invalid phone number format (e.g., +1234567890)."
+
+    if 'role' in postData and postData['role'] not in ['client', 'coach', 'admin']:
+        errors['role'] = "Invalid role. Must be 'client', 'coach', or 'admin'."
+
+    return errors    
