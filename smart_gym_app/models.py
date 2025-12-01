@@ -1,4 +1,6 @@
+import re
 from django.db import models
+from django.contrib.auth.hashers import make_password, check_password
 from datetime import datetime, timedelta
 
 class UserManager(models.Manager):
@@ -131,100 +133,92 @@ class Attendance(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+def register_validator(postData):
+    errors = {}
+    EMAIL_REGEX = re.compile(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')
+    PHONE_REGEX = re.compile(r'^\+?[0-9]{10,15}$')
+    today = date.today()
 
+    if 'full_name' in postData and (len(postData['full_name']) < 2 or not postData['full_name'].replace(' ', '').isalpha()):
+        errors['full_name'] = "Full name must be at least 2 letters and contain only letters."
+
+    if 'email' in postData:
+        if not EMAIL_REGEX.match(postData['email']):
+            errors['email'] = "Invalid email format."
+        elif User.objects.filter(email=postData['email']).exists():
+            errors['email_unique'] = "Email already registered."
+
+    if 'password' in postData and len(postData['password']) < 8:
+        errors['password'] = "Password must be at least 8 characters."
+
+    if 'password' in postData and 'confirm_password' in postData and postData['password'] != postData['confirm_password']:
+        errors['confirm_password'] = "Passwords do not match."
+
+    if 'phone' in postData and not PHONE_REGEX.match(postData['phone']):
+        errors['phone'] = "Invalid phone number format (e.g., +1234567890)."
+
+    if 'role' in postData and postData['role'] not in ['client', 'coach']:
+        errors['role'] = "Invalid role. Must be 'client' or 'coach'."
+
+    return errors
+
+
+def create_user(postData):
+    password_hash = make_password(postData['password'])
+    user = User.objects.create(
+        full_name=postData.get('full_name', ''),
+        email=postData['email'],
+        password_hash=password_hash,
+        role=postData.get('role', 'client'),
+        phone=postData.get('phone', '')
+    )
+    if user.role == 'coach':
+        Trainer.objects.create(user=user, specialization='', bio='')
+    return user
+
+def authenticate_user(email, password):
+    try:
+        user = User.objects.filter(email=email).first()
+        if user and check_password(password, user.password_hash):
+            return user
+        return None
+    except Exception as e:
+        print(f"Authentication error: {e}")
+        return None
     
-def membership_can_modify(membership):
-    now = datetime.now()
-    if membership.status not in ["pending", "active"]:
-        return False
-    if now < membership.start_date:
-        return True
-    if membership.start_date <= now <= membership.start_date + timedelta(hours=24):
-        return True
-    return False
-
-
-def create_membership_from_post(user, post_data):
-    plan = MembershipPlan.objects.get(id=post_data["plan_id"])
-    start_date_value = datetime.fromisoformat(post_data["start_date"])
-    now = datetime.now()
-    status = "pending" if start_date_value > now else "active"
-    end_date_value = None
-    remaining_sessions_value = None
-    if plan.plan_type == "time":
-        if plan.duration_days is None:
+def get_logged_user(request):
+    if "user_id" in request.session:
+        try:
+            return User.objects.get(id=request.session['user_id'])
+        except User.DoesNotExist:
             return None
-        end_date_value = start_date_value + timedelta(days=plan.duration_days)
-    if plan.plan_type == "sessions":
-        if plan.sessions_count is None:
-            return None
-        remaining_sessions_value = plan.sessions_count
+    return None    
+
+def create_membership(user_id, plan_id, postData):
+    user = User.objects.get(id=user_id)
+    plan = MembershipPlan.objects.get(id=plan_id)
     membership = Membership.objects.create(
         user=user,
         plan=plan,
-        start_date=start_date_value,
-        end_date=end_date_value,
-        status=status,
-        remaining_sessions=remaining_sessions_value,
+        start_date=postData.get('start_date'),
+        end_date=postData.get('end_date'),
+        status=postData.get('status', 'active'),
+        remaining_sessions=int(postData.get('remaining_sessions', 0))
     )
     return membership
 
+def trainer_validator(postData):
+    errors = {}
+    if 'specialization' in postData and len(postData['specialization']) < 3:
+        errors['specialization'] = "Specialization must be at least 3 characters."
 
-def update_membership_from_post(membership, post_data):
-    plan = MembershipPlan.objects.get(id=post_data["plan_id"])
-    start_date_value = datetime.fromisoformat(post_data["start_date"])
-    now = datetime.now()
-    status = "pending" if start_date_value > now else "active"
-    end_date_value = None
-    remaining_sessions_value = membership.remaining_sessions
-    if plan.plan_type == "time":
-        if plan.duration_days is None:
-            return None
-        end_date_value = start_date_value + timedelta(days=plan.duration_days)
-        remaining_sessions_value = None
-    if plan.plan_type == "sessions":
-        if plan.sessions_count is None:
-            return None
-        remaining_sessions_value = plan.sessions_count
-        end_date_value = None
-    membership.plan = plan
-    membership.start_date = start_date_value
-    membership.end_date = end_date_value
-    membership.status = status
-    membership.remaining_sessions = remaining_sessions_value
-    membership.save()
-    return membership
+    return errors
 
-
-
-
-def get_current_user(user_id):
-    try:
-        return User.objects.get(id=user_id)
-    except User.DoesNotExist:
-        return None
-
-
-def get_all_membership_plans():
-    return MembershipPlan.objects.all().order_by("price")
-
-
-def get_user_memberships(user):
-    return Membership.objects.filter(user=user).order_by("-start_date")
-
-
-def get_membership_for_user(membership_id, user):
-    try:
-        return Membership.objects.get(id=membership_id, user=user)
-    except Membership.DoesNotExist:
-        return None
-
-
-
-
-
-
-
-	
-	
-	
+def create_trainer(user_id, postData):
+    user = User.objects.get(id=user_id)
+    trainer = Trainer.objects.create(
+        user=user,
+        specialization=postData.get('specialization', ''),
+        bio=postData.get('bio', '')
+    )
+    return trainer
