@@ -126,6 +126,14 @@ def authenticate_user(email, password):
     except Exception as e:
         print(f"Authentication error: {e}")
         return None
+    
+def get_logged_user(request):
+    if "user_id" in request.session:
+        try:
+            return User.objects.get(id=request.session['user_id'])
+        except User.DoesNotExist:
+            return None
+    return None    
 
 def create_membership(user_id, plan_id, postData):
     user = User.objects.get(id=user_id)
