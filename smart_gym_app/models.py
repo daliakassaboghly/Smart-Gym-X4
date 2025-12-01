@@ -115,3 +115,10 @@ def create_membership(user_id, plan_id, postData):
         remaining_sessions=int(postData.get('remaining_sessions', 0))
     )
     return membership
+
+def trainer_validator(postData):
+    errors = {}
+    if 'specialization' in postData and len(postData['specialization']) < 3:
+        errors['specialization'] = "Specialization must be at least 3 characters."
+
+    return errors
