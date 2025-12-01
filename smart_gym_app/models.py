@@ -54,4 +54,14 @@ class GymClass(models.Model):
     capacity = models.IntegerField(null=True, blank=True)
     created_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(null=True, blank=True)
-    class_type = models.CharField(max_length=45, null=True, blank=True)    
+    class_type = models.CharField(max_length=45, null=True, blank=True)
+
+
+class ClassBooking(models.Model):
+    id = models.IntegerField(primary_key=True)
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING, null=True, blank=True)
+    gym_class = models.ForeignKey(GymClass, on_delete=models.DO_NOTHING, null=True, blank=True)
+    booking_time = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=45, null=True, blank=True)
+    created_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(null=True, blank=True)    
