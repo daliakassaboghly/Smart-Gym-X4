@@ -9,3 +9,15 @@ class User(models.Model):
     phone = models.CharField(max_length=20, null=True, blank=True)
     created_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(null=True, blank=True)
+
+
+class MembershipPlan(models.Model):
+    id = models.IntegerField(primary_key=True)
+    name = models.CharField(max_length=50, null=True, blank=True)
+    duration_days = models.IntegerField(null=True, blank=True)
+    price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    description = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(null=True, blank=True)
+    plan_type = models.CharField(max_length=45, null=True, blank=True)
+    sessions_count = models.IntegerField(null=True, blank=True)
