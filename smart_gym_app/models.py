@@ -139,8 +139,8 @@ def register_validator(postData):
     PHONE_REGEX = re.compile(r'^\+?[0-9]{10,15}$')
     today = date.today()
 
-    if 'full_name' in postData and (len(postData['full_name']) < 2 or not postData['full_name'].replace(' ', '').isalpha()):
-        errors['full_name'] = "Full name must be at least 2 letters and contain only letters."
+    if not postData.get('full_name') or len(postData['full_name']) < 3:
+        errors['full_name'] = "Full name must be at least 3 characters."
 
     if 'email' in postData:
         if not EMAIL_REGEX.match(postData['email']):
@@ -151,8 +151,9 @@ def register_validator(postData):
     if 'password' in postData and len(postData['password']) < 8:
         errors['password'] = "Password must be at least 8 characters."
 
-    if 'password' in postData and 'confirm_password' in postData and postData['password'] != postData['confirm_password']:
+    if 'password' in postData and 'confirm_pw' in postData and postData['password'] != postData['confirm_pw']:
         errors['confirm_password'] = "Passwords do not match."
+
 
     if 'phone' in postData and not PHONE_REGEX.match(postData['phone']):
         errors['phone'] = "Invalid phone number format (e.g., +1234567890)."

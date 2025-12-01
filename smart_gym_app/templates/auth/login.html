@@ -18,34 +18,49 @@
             <div class="col-12 col-md-10 col-lg-8 col-xl-5">
                 <div class="card auth-card mx-auto">
                     <div class="p-4 bg-light text-center border-bottom bg-opacity-50">
-                        <!-- <img src="/smart_gym_app/static/img/logo-smart-gym.jpeg" alt=""
-                            width="300" height="50"> -->
-                            <img src="{% static 'img/logo-smart-gym.jpeg' %}" alt="logo-smatr-gym" width="300" height="50">
+                        <img src="{% static 'img/logo-smart-gym.jpeg' %}" alt="logo-smart-gym" width="300" height="50">
                         <p class="small text-secondary mb-0">Your Fitness Journey Starts Here</p>
                     </div>
 
                     <ul class="nav nav-fill border-bottom border-light bg-white" id="authTabs" role="tablist">
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link w-100 py-3 fw-semibold tab-button active" id="login-tab-btn"
-                                data-bs-toggle="tab" data-bs-target="#login-content" type="button" role="tab"
-                                aria-controls="login-content" aria-selected="true">
+                            <button
+                                class="nav-link w-100 py-3 fw-semibold tab-button {% if active_tab != 'register' %}active{% endif %}"
+                                id="login-tab-btn" data-bs-toggle="tab" data-bs-target="#login-content" type="button"
+                                role="tab" aria-controls="login-content"
+                                aria-selected="{% if active_tab != 'register' %}true{% else %}false{% endif %}">
                                 Login
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link w-100 py-3 fw-semibold tab-button" id="register-tab-btn"
-                                data-bs-toggle="tab" data-bs-target="#register-content" type="button" role="tab"
-                                aria-controls="register-content" aria-selected="false">
+                            <button
+                                class="nav-link w-100 py-3 fw-semibold tab-button {% if active_tab == 'register' %}active{% endif %}"
+                                id="register-tab-btn" data-bs-toggle="tab" data-bs-target="#register-content"
+                                type="button" role="tab" aria-controls="register-content"
+                                aria-selected="{% if active_tab == 'register' %}true{% else %}false{% endif %}">
                                 Register
                             </button>
                         </li>
                     </ul>
+                    {% if errors %}
+                    <div class="mt-3" style="max-width: 90%; margin: 0 auto;">
+                        {% for key, value in errors.items %}
+                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                            {{ value }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
 
                     <div class="tab-content p-4">
 
-                        <div class="tab-pane fade show active" id="login-content" role="tabpanel"
-                            aria-labelledby="login-tab-btn">
-                            <form id="login-form">
+                        <!-- Login Tab -->
+                        <div class="tab-pane fade {% if active_tab != 'register' %}show active{% endif %}"
+                            id="login-content" role="tabpanel">
+                            <form id="login-form" method="POST" action="/login/">
+                                <input type="hidden" name="action" value="login">
+                                {% csrf_token %}
                                 <div class="mb-4">
                                     <label for="login-email"
                                         class="form-label small fw-bold text-secondary text-uppercase">Email</label>
@@ -64,17 +79,16 @@
                                         class="form-control form-control-custom" placeholder="••••••••">
                                 </div>
 
-                                <button type="submit" class="btn btn-cyan w-100 py-2.5 mt-2 shadow-sm">
-                                    Sign In
-                                </button>
+                                <button type="submit" class="btn btn-cyan w-100 py-2.5 mt-2 shadow-sm">Sign In</button>
                             </form>
                         </div>
 
-                        <!-- 2. REGISTER FORM -->
-                        <div class="tab-pane fade" id="register-content" role="tabpanel"
-                            aria-labelledby="register-tab-btn">
-                            <form id="register-form">
-
+                        <!-- Register Tab -->
+                        <div class="tab-pane fade {% if active_tab == 'register' %}show active{% endif %}"
+                            id="register-content" role="tabpanel">
+                            <form id="register-form" method="POST" action="/login/">
+                                <input type="hidden" name="action" value="register">
+                                {% csrf_token %}
                                 <div class="mb-3">
                                     <label for="reg-name"
                                         class="form-label small fw-bold text-secondary text-uppercase">Full Name</label>
@@ -108,9 +122,7 @@
                                 <div class="mb-4">
                                     <label class="form-label small fw-bold text-secondary text-uppercase d-block mb-2">I
                                         want to join as a:</label>
-
                                     <div class="d-flex flex-column flex-sm-row gap-3">
-
                                         <div
                                             class="form-check p-3 rounded-3 flex-fill role-check-light position-relative">
                                             <input class="form-check-input mt-1" type="radio" name="role"
@@ -121,7 +133,6 @@
                                                     trainers & gyms</span>
                                             </label>
                                         </div>
-
                                         <div
                                             class="form-check p-3 rounded-3 flex-fill role-check-light position-relative">
                                             <input class="form-check-input mt-1" type="radio" name="role"
@@ -135,9 +146,8 @@
                                     </div>
                                 </div>
 
-                                <button type="submit" class="btn btn-cyan w-100 py-2.5 mt-2 shadow-sm">
-                                    Create Account
-                                </button>
+                                <button type="submit" class="btn btn-cyan w-100 py-2.5 mt-2 shadow-sm">Create
+                                    Account</button>
                             </form>
                         </div>
                     </div>
@@ -146,8 +156,8 @@
                     <div class="p-3 bg-light text-center border-top bg-opacity-50">
                         <p class="small text-muted mb-0" style="font-size: 0.75rem;">
                             By continuing, you agree to our <a href="#"
-                                class="text-info text-decoration-none fw-semibold">Terms</a> & <a href="#"
-                                class="text-info text-decoration-none fw-semibold">Privacy Policy</a>
+                                class="text-info text-decoration-none fw-semibold">Terms</a> &
+                            <a href="#" class="text-info text-decoration-none fw-semibold">Privacy Policy</a>
                         </p>
                     </div>
                 </div>
@@ -155,7 +165,6 @@
         </div>
     </div>
 
-    <!-- <script src="/smart_gym_app/static/js/bootstrap.bundle.min.js"></script> -->
     <script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
 </body>
 

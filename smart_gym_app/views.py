@@ -1,12 +1,14 @@
-from django.http import HttpResponse
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from . import models
 
 def index(request):
-    return HttpResponse("Smart Gym X4 is running!")
+    return render(request, 'layout.html')
 
 def auth_view(request):
+    active_tab = 'login'
+    errors = {}
+
     if request.method == 'POST':
         if request.POST.get('action') == 'login':
             email = request.POST.get('email')
@@ -26,6 +28,7 @@ def auth_view(request):
                 messages.error(request, 'Invalid email or password.')
 
         elif request.POST.get('action') == 'register':
+            active_tab = 'register'
             postData = {
                 'full_name': request.POST.get('full_name'),
                 'email': request.POST.get('email'),
@@ -44,9 +47,13 @@ def auth_view(request):
                 messages.success(request, 'Registration successful! Welcome.')
                 if user.role == 'coach':
                     return redirect('coach_setup')
-                return redirect('client_dashboard')
+                return redirect('login')
 
-    return render(request, 'login.html')
+    return render(request, 'auth/login.html', {
+        'active_tab': active_tab,
+        'errors': errors
+    })
+
 
 def membership_plans(request):
     if "user_id" not in request.session:
