@@ -1,6 +1,7 @@
 import re
 from django.db import models
 from datetime import date
+from django.contrib.auth.hashers import make_password, check_password
 
 
 class User(models.Model):
@@ -102,6 +103,29 @@ def register_validator(postData):
 
     return errors
 
+
+def create_user(postData):
+    password_hash = make_password(postData['password'])
+    user = User.objects.create(
+        full_name=postData.get('full_name', ''),
+        email=postData['email'],
+        password_hash=password_hash,
+        role=postData.get('role', 'client'),
+        phone=postData.get('phone', '')
+    )
+    if user.role == 'coach':
+        Trainer.objects.create(user=user, specialization='', bio='')
+    return user
+
+def authenticate_user(email, password):
+    try:
+        user = User.objects.filter(email=email).first()
+        if user and check_password(password, user.password_hash):
+            return user
+        return None
+    except Exception as e:
+        print(f"Authentication error: {e}")
+        return None
 
 def create_membership(user_id, plan_id, postData):
     user = User.objects.get(id=user_id)
