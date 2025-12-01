@@ -76,7 +76,7 @@ class Attendance(models.Model):
 def register_validator(postData):
     errors = {}
     EMAIL_REGEX = re.compile(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')
-    PHONE_REGEX = re.compile(r'^\+?[0-9]{10,15}$')  # Simple phone validation (10-15 digits, optional +)
+    PHONE_REGEX = re.compile(r'^\+?[0-9]{10,15}$')
     today = date.today()
 
     if 'full_name' in postData and (len(postData['full_name']) < 2 or not postData['full_name'].replace(' ', '').isalpha()):
@@ -91,13 +91,13 @@ def register_validator(postData):
     if 'password' in postData and len(postData['password']) < 8:
         errors['password'] = "Password must be at least 8 characters."
 
-    if 'password' in postData and 'confirm_pw' in postData and postData['password'] != postData['confirm_pw']:
-        errors['confirm_pw'] = "Passwords do not match."
+    if 'password' in postData and 'confirm_password' in postData and postData['password'] != postData['confirm_password']:
+        errors['confirm_password'] = "Passwords do not match."
 
     if 'phone' in postData and not PHONE_REGEX.match(postData['phone']):
         errors['phone'] = "Invalid phone number format (e.g., +1234567890)."
 
-    if 'role' in postData and postData['role'] not in ['client', 'coach', 'admin']:
-        errors['role'] = "Invalid role. Must be 'client', 'coach', or 'admin'."
+    if 'role' in postData and postData['role'] not in ['client', 'coach']:
+        errors['role'] = "Invalid role. Must be 'client' or 'coach'."
 
-    return errors    
+    return errors
