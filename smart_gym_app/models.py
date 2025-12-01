@@ -1,7 +1,7 @@
 import re
 from django.db import models
 from django.contrib.auth.hashers import make_password, check_password
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 class UserManager(models.Manager):
     pass
@@ -194,18 +194,6 @@ def get_logged_user(request):
             return None
     return None    
 
-def create_membership(user_id, plan_id, postData):
-    user = User.objects.get(id=user_id)
-    plan = MembershipPlan.objects.get(id=plan_id)
-    membership = Membership.objects.create(
-        user=user,
-        plan=plan,
-        start_date=postData.get('start_date'),
-        end_date=postData.get('end_date'),
-        status=postData.get('status', 'active'),
-        remaining_sessions=int(postData.get('remaining_sessions', 0))
-    )
-    return membership
 
 def trainer_validator(postData):
     errors = {}
@@ -222,3 +210,87 @@ def create_trainer(user_id, postData):
         bio=postData.get('bio', '')
     )
     return trainer
+
+def membership_can_modify(membership):
+    now = datetime.now()
+    if membership.status not in ["pending", "active"]:
+        return False
+    if now < membership.start_date:
+        return True
+    if membership.start_date <= now <= membership.start_date + timedelta(hours=24):
+        return True
+    return False
+
+
+def create_membership_from_post(user, post_data):
+    plan = MembershipPlan.objects.get(id=post_data["plan_id"])
+    start_date_value = datetime.fromisoformat(post_data["start_date"])
+    now = datetime.now()
+    status = "pending" if start_date_value > now else "active"
+    end_date_value = None
+    remaining_sessions_value = None
+    if plan.plan_type == "time":
+        if plan.duration_days is None:
+            return None
+        end_date_value = start_date_value + timedelta(days=plan.duration_days)
+    if plan.plan_type == "sessions":
+        if plan.sessions_count is None:
+            return None
+        remaining_sessions_value = plan.sessions_count
+    membership = Membership.objects.create(
+        user=user,
+        plan=plan,
+        start_date=start_date_value,
+        end_date=end_date_value,
+        status=status,
+        remaining_sessions=remaining_sessions_value,
+    )
+    return membership
+
+
+def update_membership_from_post(membership, post_data):
+    plan = MembershipPlan.objects.get(id=post_data["plan_id"])
+    start_date_value = datetime.fromisoformat(post_data["start_date"])
+    now = datetime.now()
+    status = "pending" if start_date_value > now else "active"
+    end_date_value = None
+    remaining_sessions_value = membership.remaining_sessions
+    if plan.plan_type == "time":
+        if plan.duration_days is None:
+            return None
+        end_date_value = start_date_value + timedelta(days=plan.duration_days)
+        remaining_sessions_value = None
+    if plan.plan_type == "sessions":
+        if plan.sessions_count is None:
+            return None
+        remaining_sessions_value = plan.sessions_count
+        end_date_value = None
+    membership.plan = plan
+    membership.start_date = start_date_value
+    membership.end_date = end_date_value
+    membership.status = status
+    membership.remaining_sessions = remaining_sessions_value
+    membership.save()
+    return membership
+
+
+def get_current_user(user_id):
+    try:
+        return User.objects.get(id=user_id)
+    except User.DoesNotExist:
+        return None
+
+
+def get_all_membership_plans():
+    return MembershipPlan.objects.all().order_by("price")
+
+
+def get_user_memberships(user):
+    return Membership.objects.filter(user=user).order_by("-start_date")
+
+
+def get_membership_for_user(membership_id, user):
+    try:
+        return Membership.objects.get(id=membership_id, user=user)
+    except Membership.DoesNotExist:
+        return None
