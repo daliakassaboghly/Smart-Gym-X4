@@ -101,3 +101,17 @@ def register_validator(postData):
         errors['role'] = "Invalid role. Must be 'client' or 'coach'."
 
     return errors
+
+
+def create_membership(user_id, plan_id, postData):
+    user = User.objects.get(id=user_id)
+    plan = MembershipPlan.objects.get(id=plan_id)
+    membership = Membership.objects.create(
+        user=user,
+        plan=plan,
+        start_date=postData.get('start_date'),
+        end_date=postData.get('end_date'),
+        status=postData.get('status', 'active'),
+        remaining_sessions=int(postData.get('remaining_sessions', 0))
+    )
+    return membership
