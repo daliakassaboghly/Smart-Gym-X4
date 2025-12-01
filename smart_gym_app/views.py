@@ -1,6 +1,10 @@
+from django.http import HttpResponse
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from . import models
+
+def index(request):
+    return HttpResponse("Smart Gym X4 is running!")
 
 def auth_view(request):
     if request.method == 'POST':
