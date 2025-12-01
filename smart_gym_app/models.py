@@ -122,3 +122,12 @@ def trainer_validator(postData):
         errors['specialization'] = "Specialization must be at least 3 characters."
 
     return errors
+
+def create_trainer(user_id, postData):
+    user = User.objects.get(id=user_id)
+    trainer = Trainer.objects.create(
+        user=user,
+        specialization=postData.get('specialization', ''),
+        bio=postData.get('bio', '')
+    )
+    return trainer
