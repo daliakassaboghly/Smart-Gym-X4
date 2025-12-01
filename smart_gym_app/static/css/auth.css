@@ -3,3 +3,101 @@
         padding: 0;
         box-sizing: border-box;
     }
+
+    :root {
+        --sgx-cyan: #06b6d4;
+        --sgx-light-bg: #f4f7f9;
+        --sgx-card-bg: #ffffff;
+        --sgx-text-color: #212529;
+    }
+
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background-color: var(--sgx-light-bg);
+        background-image: linear-gradient(to top right, #e9ecef, var(--sgx-light-bg));
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--sgx-text-color);
+    }
+
+    .auth-card {
+        background-color: var(--sgx-card-bg);
+        border: 1px solid #dee2e6;
+        border-radius: 0.75rem;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        overflow: hidden;
+    }
+
+    .tab-button.active {
+        border-bottom: 3px solid var(--sgx-cyan);
+        color: var(--sgx-text-color) !important;
+        background-color: transparent !important;
+    }
+
+    .tab-button {
+        transition: all 0.2s;
+        border-radius: 0 !important;
+        color: #6c757d !important;
+        border: none !important;
+        border-bottom: 3px solid transparent !important;
+    }
+
+    .tab-button:hover:not(.active) {
+        color: var(--sgx-cyan) !important;
+        border-bottom: 3px solid #cffafe !important;
+    }
+
+    .form-control-custom {
+        background-color: #f8f9fa;
+        border: 1px solid #ced4da;
+        color: var(--sgx-text-color);
+        border-radius: 0.5rem;
+        padding: 0.75rem 1rem;
+        transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+    }
+
+    .form-control-custom:focus {
+        background-color: #ffffff;
+        color: var(--sgx-text-color);
+        border-color: var(--sgx-cyan);
+        box-shadow: 0 0 0 0.25rem rgba(6, 182, 212, 0.25);
+    }
+
+    .btn-cyan {
+        background-color: var(--sgx-cyan);
+        border-color: var(--sgx-cyan);
+        color: white;
+        font-weight: 600;
+        transition: all 0.2s;
+    }
+
+    .btn-cyan:hover {
+        background-color: #0e7490;
+        border-color: #0e7490;
+        transform: translateY(-1px);
+    }
+
+    .btn-cyan:focus {
+        box-shadow: 0 0 0 0.25rem rgba(6, 182, 212, 0.5);
+    }
+
+    .role-check-light {
+        background-color: #f8f9fa;
+        border: 1px solid #dee2e6 !important;
+        color: var(--sgx-text-color);
+        transition: all 0.2s;
+        cursor: pointer;
+    }
+
+    .role-check-light:hover {
+        background-color: #eef1f3;
+    }
+
+    .role-check-light:has(:checked) {
+        border-color: var(--sgx-cyan) !important;
+        background-color: #e0f7fa !important;
+        box-shadow: 0 2px 4px rgba(6, 182, 212, 0.1);
+    }
+

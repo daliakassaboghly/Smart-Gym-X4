@@ -1,7 +1,63 @@
 import re
 from django.db import models
-from datetime import date
 from django.contrib.auth.hashers import make_password, check_password
+from datetime import datetime, timedelta
+
+class UserManager(models.Manager):
+    pass
+
+class MembershipManager(models.Manager):
+    def validate_create(self, user, post_data):
+        errors = {}
+        if "plan_id" not in post_data or not post_data["plan_id"]:
+            errors["plan_id"] = "Membership plan is required."
+            return errors
+        if "start_date" not in post_data or not post_data["start_date"]:
+            errors["start_date"] = "Start date is required."
+            return errors
+        
+        try:
+            plan = MembershipPlan.objects.get(id=post_data["plan_id"])
+        except MembershipPlan.DoesNotExist:
+            errors["plan_id"] = "Selected plan does not exist."
+            return errors
+        try:
+            start_date_value = datetime.fromisoformat(post_data["start_date"])
+        except ValueError:
+            errors["start_date"] = "Invalid start date format."
+            return errors
+        now = datetime.now()
+        if start_date_value < now:
+            errors["start_date"] = "Start date must be in the future or now."
+        existing = self.filter(user=user, status__in=["pending", "active"])
+        if existing.exists():
+            errors["membership"] = "You already have an active or upcoming membership."
+        return errors
+
+    def validate_update(self, membership, post_data):
+        errors = {}
+        if "plan_id" not in post_data or not post_data["plan_id"]:
+            errors["plan_id"] = "Membership plan is required."
+            return errors
+        if "start_date" not in post_data or not post_data["start_date"]:
+            errors["start_date"] = "Start date is required."
+            return errors
+        try:
+            plan = MembershipPlan.objects.get(id=post_data["plan_id"])
+        except MembershipPlan.DoesNotExist:
+            errors["plan_id"] = "Selected plan does not exist."
+            return errors
+        try:
+            start_date_value = datetime.fromisoformat(post_data["start_date"])
+        except ValueError:
+            errors["start_date"] = "Invalid start date format."
+            return errors
+        now = datetime.now()
+        if start_date_value < now:
+            errors["start_date"] = "Start date must be in the future or now."
+        if not membership_can_modify(membership):
+            errors["membership"] = "This membership can no longer be modified."
+        return errors
 
 
 class User(models.Model):
@@ -25,6 +81,8 @@ class MembershipPlan(models.Model):
     sessions_count = models.IntegerField(null=True, blank=True)
 
 
+
+
 class Membership(models.Model):
     user = models.ForeignKey(User, on_delete=models.DO_NOTHING, null=True, blank=True)
     plan = models.ForeignKey(MembershipPlan, on_delete=models.DO_NOTHING, null=True, blank=True)
@@ -34,6 +92,7 @@ class Membership(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     remaining_sessions = models.IntegerField(null=True, blank=True)
+    objects = MembershipManager()
 
 
 class Trainer(models.Model):
