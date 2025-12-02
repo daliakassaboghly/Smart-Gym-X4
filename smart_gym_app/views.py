@@ -7,17 +7,19 @@ def index(request):
 
 def auth_view(request):
     active_tab = 'login'
-    errors = {}
 
     if request.method == 'POST':
+
         if request.POST.get('action') == 'login':
             email = request.POST.get('email')
             password = request.POST.get('password')
             user = models.authenticate_user(email, password)
+
             if user:
                 request.session['user_id'] = user.id
                 request.session['role'] = user.role
                 messages.success(request, 'Login successful!')
+
                 if user.role == 'admin':
                     return redirect('admin_dashboard')
                 elif user.role == 'coach':
@@ -27,8 +29,10 @@ def auth_view(request):
             else:
                 messages.error(request, 'Invalid email or password.')
 
+
         elif request.POST.get('action') == 'register':
             active_tab = 'register'
+
             postData = {
                 'full_name': request.POST.get('full_name'),
                 'email': request.POST.get('email'),
@@ -36,23 +40,28 @@ def auth_view(request):
                 'confirm_pw': request.POST.get('confirm_password'),
                 'role': request.POST.get('role')
             }
+
             errors = models.register_validator(postData)
+
             if errors:
-                for key, value in errors.items():
-                    messages.error(request, value)
+                for msg in errors.values():
+                    messages.error(request, msg)
             else:
                 user = models.create_user(postData)
                 request.session['user_id'] = user.id
                 request.session['role'] = user.role
                 messages.success(request, 'Registration successful! Welcome.')
+
                 if user.role == 'coach':
                     return redirect('coach_setup')
+
                 return redirect('login')
 
     return render(request, 'auth/login.html', {
         'active_tab': active_tab,
-        'errors': errors
     })
+
+
 
 
 def membership_plans(request):
