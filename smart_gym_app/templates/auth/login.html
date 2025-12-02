@@ -67,6 +67,16 @@
                             <!-- Login Tab -->
                             <div class="tab-pane fade {% if active_tab != 'register' %}show active{% endif %}"
                                 id="login-content" role="tabpanel">
+                                {% if active_tab == 'login' and login_errors %}
+                                <div class="mb-3">
+                                    {% for error in login_errors %}
+                                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                                        {{ error }}
+                                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
                                 <form id="login-form" method="POST" action="/login/">
                                     <input type="hidden" name="action" value="login">
                                     {% csrf_token %}
@@ -96,6 +106,16 @@
                             <!-- Register Tab -->
                             <div class="tab-pane fade {% if active_tab == 'register' %}show active{% endif %}"
                                 id="register-content" role="tabpanel">
+                                {% if active_tab == 'register' and register_errors %}
+                                <div class="mt-3" style="max-width: 90%; margin: 0 auto;">
+                                    {% for error in register_errors %}
+                                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                                        {{ error }}
+                                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
                                 <form id="register-form" method="POST" action="/login/">
                                     <input type="hidden" name="action" value="register">
                                     {% csrf_token %}
