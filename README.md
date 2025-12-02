@@ -24,11 +24,9 @@ SmartGym X4 is an advanced, web-based fitness management platform designed to co
 
 🏋️ 2. Gym System (Core Booking Engine)
 - Book 1-on-1 private training sessions  
-- Reserve micro-gym spaces by the hour  
 - Real-time availability calendar (Calendly-style)  
 - Session packages (8 sessions, 12 sessions, etc.)  
 - Monthly unlimited membership plans  
-- Instant or request-based booking  
 - Rescheduling & cancellations (24-hour policy)  
 
 ---
