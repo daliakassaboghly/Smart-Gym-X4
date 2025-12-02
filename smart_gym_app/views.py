@@ -3,7 +3,7 @@ from django.contrib import messages
 from . import models
 
 def index(request):
-    return render(request, 'layout.html')
+    return render(request, 'home_info.html')
 
 def auth_view(request):
     active_tab = 'login'
