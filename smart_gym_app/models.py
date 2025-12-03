@@ -1,6 +1,8 @@
+import re
 from django.db import models
-from datetime import datetime, timedelta, date, time
- 
+from django.contrib.auth.hashers import make_password, check_password
+from datetime import date, datetime, timedelta
+
 class UserManager(models.Manager):
     pass
 
@@ -215,8 +217,85 @@ class Attendance(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+def register_validator(postData):
+    errors = {}
+    EMAIL_REGEX = re.compile(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')
+    PHONE_REGEX = re.compile(r'^\+?[0-9]{10,15}$')
+    today = date.today()
 
+    if not postData.get('full_name') or len(postData['full_name']) < 3:
+        errors['full_name'] = "Full name must be at least 3 characters."
+
+    if 'email' in postData:
+        if not EMAIL_REGEX.match(postData['email']):
+            errors['email'] = "Invalid email format."
+        elif User.objects.filter(email=postData['email']).exists():
+            errors['email_unique'] = "Email already registered."
+
+    if 'password' in postData and len(postData['password']) < 8:
+        errors['password'] = "Password must be at least 8 characters."
+
+    if 'password' in postData and 'confirm_pw' in postData and postData['password'] != postData['confirm_pw']:
+        errors['confirm_password'] = "Passwords do not match."
+
+
+    if 'phone' in postData and not PHONE_REGEX.match(postData['phone']):
+        errors['phone'] = "Invalid phone number format (e.g., +1234567890)."
+
+    if 'role' in postData and postData['role'] not in ['client', 'coach']:
+        errors['role'] = "Invalid role. Must be 'client' or 'coach'."
+
+    return errors
+
+
+def create_user(postData):
+    password_hash = make_password(postData['password'])
+    user = User.objects.create(
+        full_name=postData.get('full_name', ''),
+        email=postData['email'],
+        password_hash=password_hash,
+        role=postData.get('role', 'client'),
+        phone=postData.get('phone', '')
+    )
+    if user.role == 'coach':
+        Trainer.objects.create(user=user, specialization='', bio='')
+    return user
+
+def authenticate_user(email, password):
+    try:
+        user = User.objects.filter(email=email).first()
+        if user and check_password(password, user.password_hash):
+            return user
+        return None
+    except Exception as e:
+        print(f"Authentication error: {e}")
+        return None
     
+def get_logged_user(request):
+    if "user_id" in request.session:
+        try:
+            return User.objects.get(id=request.session['user_id'])
+        except User.DoesNotExist:
+            return None
+    return None    
+
+
+def trainer_validator(postData):
+    errors = {}
+    if 'specialization' in postData and len(postData['specialization']) < 3:
+        errors['specialization'] = "Specialization must be at least 3 characters."
+
+    return errors
+
+def create_trainer(user_id, postData):
+    user = User.objects.get(id=user_id)
+    trainer = Trainer.objects.create(
+        user=user,
+        specialization=postData.get('specialization', ''),
+        bio=postData.get('bio', '')
+    )
+    return trainer
+
 def membership_can_modify(membership):
     now = datetime.now()
     if membership.status not in ["pending", "active"]:
@@ -278,8 +357,6 @@ def update_membership_from_post(membership, post_data):
     membership.remaining_sessions = remaining_sessions_value
     membership.save()
     return membership
-
-
 
 
 def get_current_user(user_id):
