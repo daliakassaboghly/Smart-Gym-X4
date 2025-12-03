@@ -46,7 +46,7 @@ def auth_view(request):
 def logout_view(request):
     request.session.flush()
     messages.success(request, 'Logged out successfully.')
-    return redirect('auth_view')
+    return redirect('auth/login.html')
 
 def membership_plans(request):
     if "user_id" not in request.session:
