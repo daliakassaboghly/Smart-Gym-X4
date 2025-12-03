@@ -43,6 +43,10 @@ def auth_view(request):
 
     return render(request, 'auth/login.html', {'active_tab': active_tab})
 
+def logout_view(request):
+    request.session.flush()
+    messages.success(request, 'Logged out successfully.')
+    return redirect('auth_view')
 
 def membership_plans(request):
     if "user_id" not in request.session:
