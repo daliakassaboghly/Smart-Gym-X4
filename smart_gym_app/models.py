@@ -1,6 +1,6 @@
 from django.db import models
-from datetime import datetime, timedelta
-
+from datetime import datetime, timedelta, date, time
+ 
 class UserManager(models.Manager):
     pass
 
@@ -57,36 +57,117 @@ class MembershipManager(models.Manager):
             errors["membership"] = "This membership can no longer be modified."
         return errors
 
+class GymClassManager(models.Manager):
+    def validate_create(self, trainer, post_data):
+        errors = {}
+        if "name" not in post_data or not post_data["name"]:
+            errors["name"] = "Class name is required."
+            return errors
+        if "start_time" not in post_data or not post_data["start_time"]:
+            errors["start_time"] = "Start time is required."
+            return errors
+        if "end_time" not in post_data or not post_data["end_time"]:
+            errors["end_time"] = "End time is required."
+            return errors
+        if "capacity" not in post_data or not post_data["capacity"]:
+            errors["capacity"] = "Capacity is required."
+            return errors
+        if "class_type" not in post_data or not post_data["class_type"]:
+            errors["class_type"] = "Class type is required."
+            return errors
+        try:
+            start_time_value = datetime.fromisoformat(post_data["start_time"])
+        except ValueError:
+            errors["start_time"] = "Invalid start time format."
+            return errors
+        try:
+            end_time_value = datetime.fromisoformat(post_data["end_time"])
+        except ValueError:
+            errors["end_time"] = "Invalid end time format."
+            return errors
+        try:
+            capacity_value = int(post_data["capacity"])
+        except ValueError:
+            errors["capacity"] = "Capacity must be a number."
+            return errors
+        now = datetime.now()
+        if start_time_value < now:
+            errors["start_time"] = "Start time must be in the future or now."
+            return errors
+        if start_time_value >= end_time_value:
+            errors["end_time"] = "End time must be after start time."
+            return errors
+        if capacity_value <= 0:
+            errors["capacity"] = "Capacity must be greater than zero."
+            return errors
+        if post_data["class_type"] not in ["group", "one_on_one"]:
+            errors["class_type"] = "Class type must be group or one_on_one."
+            return errors
+        return errors
+
+
+class ClassBookingManager(models.Manager):
+    def validate_booking(self, user, gym_class):
+        errors = {}
+        now = datetime.now()
+        if gym_class.start_time <= now:
+            errors["time"] = "You cannot book a class that already started or finished."
+            return errors
+        membership = get_user_active_membership(user)
+        if membership is None:
+            errors["membership"] = "You need an active membership to book a class."
+            return errors
+        if membership.plan.plan_type == "sessions":
+            if membership.remaining_sessions is None or membership.remaining_sessions <= 0:
+                errors["sessions"] = "You do not have enough sessions remaining."
+                return errors
+        existing_booking = self.filter(
+            user=user,
+            gym_class=gym_class,
+            status__in=["booked", "pending"],
+        )
+        if existing_booking.exists():
+            errors["booking"] = "You have already booked this class."
+            return errors
+        booked_count = self.filter(
+            gym_class=gym_class,
+            status="booked",
+        ).count()
+        if booked_count >= gym_class.capacity:
+            errors["capacity"] = "This class is fully booked."
+            return errors
+        return errors
+
 
 class User(models.Model):
-    full_name = models.CharField(max_length=100, null=True, blank=True)
+    full_name = models.CharField(max_length=100)
     email = models.CharField(max_length=100, unique=True)
-    password_hash = models.CharField(max_length=255, null=True, blank=True)
-    role = models.CharField(max_length=100, null=True, blank=True)
-    phone = models.CharField(max_length=20, null=True, blank=True)
+    password_hash = models.CharField(max_length=255)
+    role = models.CharField(max_length=100, default="member")
+    phone = models.CharField(max_length=20)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
 
 class MembershipPlan(models.Model):
-    name = models.CharField(max_length=50, null=True, blank=True)
-    duration_days = models.IntegerField(null=True, blank=True)
-    price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    name = models.CharField(max_length=50)
+    duration_days = models.IntegerField(default=0)
+    price = models.DecimalField(max_digits=10, decimal_places=2)
     description = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    plan_type = models.CharField(max_length=45, null=True, blank=True)
+    plan_type = models.CharField(max_length=45)
     sessions_count = models.IntegerField(null=True, blank=True)
 
 
 
 
 class Membership(models.Model):
-    user = models.ForeignKey(User, on_delete=models.DO_NOTHING, null=True, blank=True)
-    plan = models.ForeignKey(MembershipPlan, on_delete=models.DO_NOTHING, null=True, blank=True)
-    start_date = models.DateTimeField(null=True, blank=True)
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
+    plan = models.ForeignKey(MembershipPlan, on_delete=models.DO_NOTHING)
+    start_date = models.DateTimeField()
     end_date = models.DateTimeField(null=True, blank=True)
-    status = models.CharField(max_length=45, null=True, blank=True)
+    status = models.CharField(max_length=45)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     remaining_sessions = models.IntegerField(null=True, blank=True)
@@ -94,7 +175,7 @@ class Membership(models.Model):
 
 
 class Trainer(models.Model):
-    user = models.ForeignKey(User, on_delete=models.DO_NOTHING, null=True, blank=True)
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
     specialization = models.CharField(max_length=100, null=True, blank=True)
     bio = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -102,31 +183,34 @@ class Trainer(models.Model):
 
 
 class GymClass(models.Model):
-    name = models.CharField(max_length=100, null=True, blank=True)
+    name = models.CharField(max_length=100)
     description = models.TextField(null=True, blank=True)
-    trainer = models.ForeignKey(Trainer, on_delete=models.DO_NOTHING, null=True, blank=True)
-    start_time = models.DateTimeField(null=True, blank=True)
-    end_time = models.DateTimeField(null=True, blank=True)
-    capacity = models.IntegerField(null=True, blank=True)
+    trainer = models.ForeignKey(Trainer, on_delete=models.DO_NOTHING)
+    start_time = models.DateTimeField()
+    end_time = models.DateTimeField()
+    capacity = models.IntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    class_type = models.CharField(max_length=45, null=True, blank=True)
+    class_type = models.CharField(max_length=45)
+    objects = GymClassManager()
+
 
 
 class ClassBooking(models.Model):
-    user = models.ForeignKey(User, on_delete=models.DO_NOTHING, null=True, blank=True)
-    gym_class = models.ForeignKey(GymClass, on_delete=models.DO_NOTHING, null=True, blank=True)
-    booking_time = models.DateTimeField(null=True, blank=True)
-    status = models.CharField(max_length=45, null=True, blank=True)
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
+    gym_class = models.ForeignKey(GymClass, on_delete=models.DO_NOTHING)
+    booking_time = models.DateTimeField()
+    status = models.CharField(max_length=45)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    objects = ClassBookingManager()
 
 
 class Attendance(models.Model):
-    user = models.ForeignKey(User, on_delete=models.DO_NOTHING, null=True, blank=True)
-    gym_class = models.ForeignKey(GymClass, on_delete=models.DO_NOTHING, null=True, blank=True)
-    attendance_time = models.DateTimeField(null=True, blank=True)
-    status = models.CharField(max_length=45, null=True, blank=True)
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
+    gym_class = models.ForeignKey(GymClass, on_delete=models.DO_NOTHING)
+    attendance_time = models.DateTimeField()
+    status = models.CharField(max_length=45)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -219,12 +303,37 @@ def get_membership_for_user(membership_id, user):
     except Membership.DoesNotExist:
         return None
 
+def get_today_classes():
+    today = date.today()
+    start = datetime.combine(today, time.min)
+    end = datetime.combine(today, time.max)
+    return GymClass.objects.filter(start_time__range=(start, end))
 
 
 
+def get_user_active_membership(user):
+    return Membership.objects.filter(user=user, status__in=["pending", "active"]).order_by("-start_date").first()
 
 
+def get_trainer_classes_for_range(trainer, start, end):
+    return GymClass.objects.filter(trainer=trainer, start_time__range=(start, end)).order_by("start_time")
 
-	
-	
-	
+
+def get_upcoming_classes():
+    now = datetime.now()
+    return GymClass.objects.filter(start_time__gte=now).order_by("start_time")
+
+def create_class_booking_for_user(user, gym_class):
+    membership = get_user_active_membership(user)
+    now = datetime.now()
+    if membership and membership.plan.plan_type == "sessions":
+        if membership.remaining_sessions is not None:
+            membership.remaining_sessions -= 1
+            membership.save()
+    booking = ClassBooking.objects.create(
+        user=user,
+        gym_class=gym_class,
+        booking_time=now,
+        status="booked",
+    )
+    return booking
