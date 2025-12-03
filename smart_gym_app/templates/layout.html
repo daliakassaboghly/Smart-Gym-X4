@@ -33,10 +33,24 @@
                         <a class="nav-link" href="#">Contact</a>
                     </li>
                 </ul>
+                {% if 'user_id' in request.session %}
+                <div class="dropdown ms-lg-3">
+                    <button class="btn btn-outline-info dropdown-toggle" type="button" id="userDropdown"
+                        data-bs-toggle="dropdown" aria-expanded="false"><i
+                            class="bi bi-person-circle me-2"></i></button>
+                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+                        <li><a class="dropdown-item" href="#">My Profile</a></li>
+                        <li>
+                            <hr class="dropdown-divider">
+                        </li>
+                        <li><a class="dropdown-item" href="{% url 'logout' %}">Logout</a></li>
+                    </ul>
+                </div>
+                {% else %}
                 <a class="btn btn-outline-info ms-lg-3" href="{% url 'login' %}">
                     <i class="bi bi-person-circle me-2"></i> Login / Register
                 </a>
-
+                {% endif %}
             </div>
         </div>
     </nav>
