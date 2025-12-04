@@ -79,6 +79,8 @@ def logout_view(request):
     messages.success(request, 'Logged out successfully.')
     return redirect('login')
 
+def about(request):
+    return render(request, 'about_us.html', {'page_title': 'About Us'})
 
 def membership_plans_view(request):
     current_user = None
