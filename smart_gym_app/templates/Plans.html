@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>boking bage</title>
+</head>
+<body>
+    <nav>
+        <img src="logo-smart-gym.jpeg" alt="logo" class="logo">
+        <p>{{user}}</p>
+    </nav>
+    <article>
+        <section>
+            <h1>welcom back,{{user}}!</h1>
+            <p>membershib: gold plan-{{Active}}</p><br>
+            <p>Expires:{{data}}|visits this month:18/20</p>
+        </section>
+        -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+        <section>
+            <h1>TDAYS CLASSES</h1>
+            <p>{{time}} {{coach name}} <button class="booke">booke</button> <button class="cancel">cancel</button></p>
+        </section>
+                -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+        <section>
+            <h1>upcoming booking</h1>
+            <p>{{data-time}}{{class-name}}<button class="View">View</button></p>
+            <p>{{data-time}}{{class-name}}<button class="View">View</button></p>
+        </section>
+        <section>
+            <h1>MY PROGRESS</h1>
+            <p>Attendace rate: {{rate}}{{class attendace}}</p>
+        </section>        
+        <p><button class="graybutton">view full schedule</button> <button class="graybutton">renew membership</button> <button class="graybutton">my profile</button></p>
+    </article>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background-color: #ffffff;
+        }
+        .logo{
+            width: 300px;
+            height: 100px;            
+        }
+        nav{
+            display: flex;
+            justify-content: space-between;
+            padding: 20px 40px;
+            font-size: 18px;
+        }
+        .booke{
+           background-color: green;
+        }
+        .cancel{
+            background-color: red;
+        }
+        .View{
+            background-color: blue;
+        }
+        .graybutton{
+            background-color: rgb(222, 214, 214);
+        }
+
+    </style>
+</body>
+</html>
