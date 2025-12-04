@@ -327,3 +327,5 @@ def class_booking_post(request):
     messages.success(request, "Class booked successfully.")
     return redirect("classes_list")
 
+def about_page(request):
+    return render(request, "about_us.html")
