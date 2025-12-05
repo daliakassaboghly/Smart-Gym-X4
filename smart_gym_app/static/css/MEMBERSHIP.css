@@ -50,27 +50,30 @@
     }
     .slider-container {
         position: relative;
-        max-width: 90%;
-        margin: 0 auto;
         overflow: hidden;
+        width: 100%;
+        max-width: 1000px;
+        margin: 0 auto;
     }
     .slider {
         display: flex;
-        gap: 20px;
+        flex-wrap: nowrap;
         overflow-x: auto;
         scroll-behavior: smooth;
-        padding-bottom: 10px;
+        gap: 24px;
     }
     .slider::-webkit-scrollbar {
         display: none; 
     }
     .plan-box {
-        min-width: 230px;
         background: white;
-        padding: 20px;
+        padding: 16px;
         border-radius: 12px;
         box-shadow: 0 4px 10px rgba(0,0,0,0.1);
         text-align: center;
+        flex: 0 0 calc((100% - 48px) / 3);
+        box-sizing: border-box;
+        margin:auto;
     }
     .plan-box button {
         background: #0A6EFE;

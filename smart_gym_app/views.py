@@ -89,14 +89,14 @@ def membership_plans_view(request):
         current_user = models.get_current_user(request.session["user_id"])
         memberships = models.get_user_memberships(current_user)
     plans = models.get_all_membership_plans()
-    today_classes = []
+    today_classes =  models.get_today_classes()
     context = {
         "plans": plans,
         "memberships": memberships,
         "current_user": current_user,
         "today_classes": today_classes,
     }
-    return render(request, "membership_plans.html", context)
+    return render(request, "MEMBERSHIP.html", context)
 
 
 def membership_confirmation_get(request, plan_id):
