@@ -6,6 +6,7 @@ urlpatterns = [
     path('login/', views.auth_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
     path("membership/plans/", views.membership_plans_view, name="membership_plans"),
+    path('about/', views.about, name='about_us'),
     path("membership/plans/", views.membership_plans_view, name="membership_plans"),
     path("membership/confirm/<int:plan_id>/",views.membership_confirmation_get,name="membership_confirm_get"),
     path("membership/confirm/submit/",views.membership_confirmation_post,name="membership_confirm_post"),
@@ -20,4 +21,6 @@ urlpatterns = [
     path("trainer/classes/create/",views.trainer_create_class_post,name="trainer_create_class_post"),
     path("trainer/classes/<int:gym_class_id>/attendance/", views.trainer_attendance_get, name="trainer_attendance_get"),
     path("trainer/classes/attendance/submit/", views.trainer_attendance_post, name="trainer_attendance_post"),
+    path('about/', views.about_page),
+    path('contact/', views.contact_page),
 ]

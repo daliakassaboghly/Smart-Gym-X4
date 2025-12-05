@@ -79,6 +79,8 @@ def logout_view(request):
     messages.success(request, 'Logged out successfully.')
     return redirect('login')
 
+def about(request):
+    return render(request, 'about_us.html', {'page_title': 'About Us'})
 
 def membership_plans_view(request):
     current_user = None
@@ -312,6 +314,11 @@ def class_booking_post(request):
     messages.success(request, "Class booked successfully.")
     return redirect("classes_list")
 
+def about_page(request):
+    return render(request, "about_us.html")
+
+def contact_page(request):
+    return render(request, "contact_page.html")
 
 
 

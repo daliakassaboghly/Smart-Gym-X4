@@ -1,0 +1,100 @@
+{% extends 'layout.html' %}
+{% load static %}
+{% block title %}About us{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/about_us.css' %}">
+
+<header class="about-header text-center">
+    <div class="container">
+        <h1 class="display-4 fw-bold mb-3">Reshaping Fitness in the Arab World</h1>
+        <p class="lead text-light opacity-75 mx-auto" style="max-width: 700px;">
+            We connect you with elite personal trainers and private micro-gyms, making professional fitness accessible,
+            flexible, and smart.
+        </p>
+    </div>
+</header>
+
+<section class="container py-5">
+    <div class="row align-items-center g-5">
+        <div class="col-lg-6">
+            <h6 class="text-cyan fw-bold text-uppercase ls-md">Our Story</h6>
+            <h2 class="fw-bold mb-4 display-6 text-dark">More Than Just a Gym Booking Platform</h2>
+            <p class="text-secondary leading-relaxed">
+                SmartGym X4 was founded to solve a common problem: finding a private, high-quality space to train or a
+                qualified coach who fits your schedule is harder than it should be.
+            </p>
+            <p class="text-secondary mb-4">
+                Our platform bridges the gap between fitness enthusiasts, certified personal trainers, and private
+                micro-gym owners. We provide an integrated ecosystem where you can book sessions, track progress, and
+                manage payments—all in one place.
+            </p>
+            <div class="d-flex gap-4 mt-4">
+                <div>
+                    <h3 class="fw-bold text-dark mb-0">50+</h3>
+                    <small class="text-muted">Certified Coaches</small>
+                </div>
+                <div>
+                    <h3 class="fw-bold text-dark mb-0">20+</h3>
+                    <small class="text-muted">Micro-Gyms</small>
+                </div>
+                <div>
+                    <h3 class="fw-bold text-dark mb-0">1k+</h3>
+                    <small class="text-muted">Active Users</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+                <img src="{% static 'img/about-us-img.png' %}" class="img-fluid rounded-4 shadow-lg" alt="Athlete Training">
+        </div>
+    </div>
+</section>
+
+<section class="bg-white py-5 mt-5">
+    <div class="container py-4">
+        <div class="text-center mb-5">
+            <h2 class="fw-bold">Why Choose SmartGym X4?</h2>
+            <p class="text-muted">Our core values drive everything we do.</p>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card value-card p-4 text-center shadow-sm">
+                    <i class="bi bi-shield-check value-icon"></i>
+                    <h4 class="h5 fw-bold">Privacy & Security</h4>
+                    <p class="text-muted small">We prioritize your privacy with secure micro-gym bookings and encrypted
+                        digital wallet transactions.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card value-card p-4 text-center shadow-sm">
+                    <i class="bi bi-award value-icon"></i>
+                    <h4 class="h5 fw-bold">Certified Quality</h4>
+                    <p class="text-muted small">Every coach on our platform is vetted and certified, ensuring you get
+                        professional guidance safely.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card value-card p-4 text-center shadow-sm">
+                    <i class="bi bi-phone value-icon"></i>
+                    <h4 class="h5 fw-bold">Tech-Driven Convenience</h4>
+                    <p class="text-muted small">From real-time scheduling to progress tracking, technology is at the
+                        heart of your fitness journey.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="container py-5 my-5">
+    <div class="bg-cyan rounded-4 p-5 text-center text-white position-relative overflow-hidden">
+        <div class="position-relative z-1">
+            <h2 class="fw-bold mb-3">Join the Movement</h2>
+            <p class="lead mb-4">Whether you are a client looking to get fit, or a coach looking to grow your business.
+            </p>
+            <div class="d-flex justify-content-center gap-3">
+                <button class="btn btn-light fw-bold px-4">Find a Trainer</button>
+                <button class="btn btn-outline-light fw-bold px-4">Become a Partner</button>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
