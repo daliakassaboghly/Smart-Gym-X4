@@ -87,7 +87,7 @@ def membership_plans_view(request):
         current_user = models.get_current_user(request.session["user_id"])
         memberships = models.get_user_memberships(current_user)
     plans = models.get_all_membership_plans()
-    today_classes = models.get_today_classes
+    today_classes = []
     context = {
         "plans": plans,
         "memberships": memberships,
@@ -103,7 +103,7 @@ def membership_confirmation_get(request, plan_id):
         return redirect("login")
     current_user = models.get_current_user(request.session["user_id"])
     try:
-        selected_plan = models.MembershipPlan.objects.get(id=plan_id)
+        selected_plan = models.get_membership_plan_by_id(plan_id)
     except models.MembershipPlan.DoesNotExist:
         messages.error(request, "Selected plan does not exist.")
         return redirect("membership_plans")
@@ -134,7 +134,7 @@ def membership_confirmation_post(request):
         selected_plan = None
         if selected_plan_id:
             try:
-                selected_plan = models.MembershipPlan.objects.get(id=selected_plan_id)
+                selected_plan = models.get_membership_plan_by_id(selected_plan_id)
             except models.MembershipPlan.DoesNotExist:
                 selected_plan = None
         context = {
@@ -232,7 +232,7 @@ def trainer_classes_calendar_view(request):
         return redirect("login")
     current_user = models.get_current_user(request.session["user_id"])
     try:
-        trainer = models.Trainer.objects.get(user=current_user)
+        trainer = models.get_trainer_for_user(current_user)
     except models.Trainer.DoesNotExist:
         messages.error(request, "Trainer not found.")
         return redirect("membership_plans")
@@ -262,9 +262,8 @@ def trainer_create_class_post(request):
     if "user_id" not in request.session:
         return redirect("login")
     current_user = models.get_current_user(request.session["user_id"])
-    try:
-        trainer = models.Trainer.objects.get(user=current_user)
-    except models.Trainer.DoesNotExist:
+    trainer = models.get_trainer_for_user(current_user)
+    if trainer is None:
         messages.error(request, "Trainer not found.")
         return redirect("membership_plans")
     errors = models.GymClass.objects.validate_create(trainer, request.POST)
@@ -272,23 +271,10 @@ def trainer_create_class_post(request):
         for key in errors:
             messages.error(request, errors[key])
         return redirect("trainer_classes_calendar")
-    name = request.POST.get("name")
-    description = request.POST.get("description") or ""
-    start_time = datetime.fromisoformat(request.POST.get("start_time"))
-    end_time = datetime.fromisoformat(request.POST.get("end_time"))
-    capacity = int(request.POST.get("capacity"))
-    class_type = request.POST.get("class_type")
-    models.GymClass.objects.create(
-        name=name,
-        description=description,
-        trainer=trainer,
-        start_time=start_time,
-        end_time=end_time,
-        capacity=capacity,
-        class_type=class_type,
-    )
+    models.create_gym_class_from_post(trainer, request.POST)
     messages.success(request, "Class created successfully.")
     return redirect("trainer_classes_calendar")
+
 
 
 def classes_list_view(request):
@@ -313,9 +299,8 @@ def class_booking_post(request):
     if not gym_class_id:
         messages.error(request, "Class not found.")
         return redirect("classes_list")
-    try:
-        gym_class = models.GymClass.objects.get(id=gym_class_id)
-    except models.GymClass.DoesNotExist:
+    gym_class = models.get_gym_class_by_id(gym_class_id)
+    if gym_class is None:
         messages.error(request, "Class not found.")
         return redirect("classes_list")
     errors = models.ClassBooking.objects.validate_booking(current_user, gym_class)
@@ -327,3 +312,73 @@ def class_booking_post(request):
     messages.success(request, "Class booked successfully.")
     return redirect("classes_list")
 
+
+
+
+
+
+def trainer_attendance_get(request, gym_class_id):
+    if "user_id" not in request.session:
+        return redirect("login")
+    current_user = models.get_current_user(request.session["user_id"])
+    trainer = models.get_trainer_for_user(current_user)
+    if trainer is None:
+        messages.error(request, "Trainer not found.")
+        return redirect("membership_plans")
+    gym_class = models.get_gym_class_for_trainer(gym_class_id, trainer)
+    if gym_class is None:
+        messages.error(request, "Class not found.")
+        return redirect("trainer_classes_calendar")
+    errors = models.Attendance.objects.validate_attendance_submission(trainer, gym_class)
+    if len(errors) > 0:
+        for key in errors:
+            messages.error(request, errors[key])
+        return redirect("trainer_classes_calendar")
+    bookings = models.get_class_bookings_for_attendance(gym_class)
+    attendance_records = models.get_attendance_for_class(gym_class)
+    attendance_by_user = {}
+    for a in attendance_records:
+        attendance_by_user[a.user_id] = a
+    context = {
+        "trainer": trainer,
+        "gym_class": gym_class,
+        "bookings": bookings,
+        "attendance_by_user": attendance_by_user,
+    }
+    return render(request, "trainer_attendance.html", context)
+
+
+def trainer_attendance_post(request):
+    if request.method != "POST":
+        return redirect("trainer_classes_calendar")
+    if "user_id" not in request.session:
+        return redirect("login")
+    current_user = models.get_current_user(request.session["user_id"])
+    trainer = models.get_trainer_for_user(current_user)
+    if trainer is None:
+        messages.error(request, "Trainer not found.")
+        return redirect("membership_plans")
+    gym_class_id = request.POST.get("gym_class_id")
+    if not gym_class_id:
+        messages.error(request, "Class not found.")
+        return redirect("trainer_classes_calendar")
+    gym_class = models.get_gym_class_for_trainer(gym_class_id, trainer)
+    if gym_class is None:
+        messages.error(request, "Class not found.")
+        return redirect("trainer_classes_calendar")
+    errors = models.Attendance.objects.validate_attendance_submission(trainer, gym_class)
+    if len(errors) > 0:
+        for key in errors:
+            messages.error(request, errors[key])
+        return redirect("trainer_attendance_get", gym_class_id=gym_class.id)
+    bookings = models.get_class_bookings_for_attendance(gym_class)
+    attendance_dict = {}
+    for booking in bookings:
+        key = "attendance_" + str(booking.user.id)
+        status = request.POST.get(key)
+        if status not in ["present", "absent"]:
+            status = "absent"
+        attendance_dict[booking.user.id] = status
+    models.save_class_attendance(gym_class, attendance_dict)
+    messages.success(request, "Attendance saved successfully.")
+    return redirect("trainer_attendance_get", gym_class_id=gym_class.id)
