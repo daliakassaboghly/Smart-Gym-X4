@@ -1,8 +1,8 @@
-{% extends 'plans.html' %}
+{% extends 'layout.html' %}
 {% load static %}
 {% block title %}MEMBERSHIP{% endblock %}
 {% block content %}
-<link rel="smart_gym_app/static/css/MEMBERSHIP.css" href="MEMBERSHIP.css">
+<link rel="stylesheet" href="{% static 'css/MEMBERSHIP.css' %}">
 <div class="hero">
     <button>Join Now — Free Trial</button>
 </div>
@@ -10,66 +10,51 @@
     <h2>MEMBERSHIP PLANS</h2>
 
     <div class="slider-container">
-        <button class="arrow left-arrow" onclick="scrollSlider(-300)">‹</button>
-        <button class="arrow right-arrow" onclick="scrollSlider(300)">›</button>
+        <button class="arrow left-arrow" onclick="scrollSlider(-1)">‹</button>
 
         <div class="slider" id="plansSlider">
+            {%for plan in plans%}
             <div class="plan-box">
-                <h3>Monthly</h3>
-                <p>$100</p>
-                <small>Unlimited Access</small><br>
-                <button>Join</button>
+                <h3>{{plan.name}}</h3>
+                <p>${{plan.price}}</p>
+                <small>{{plan.description|truncatewords:4}}</small><br>
+                 <button>Join</button>
             </div>
-            <div class="plan-box">
-                <h3>3 Months (-10%)</h3>
-                <p>$200</p>
-                <small>Unlimited Access</small><br>
-                <button>Join</button>
-            </div>
-            <div class="plan-box">
-                <h3>Yearly (-25%)</h3>
-                <p>$400</p>
-                <small>Unlimited + Guest</small><br>
-                <button>Join</button>
-            </div>
-            <div class="plan-box">
-                <h3>VIP Plan</h3>
-                <p>$600</p>
-                <small>Sauna + Trainer</small><br>
-                <button>Join</button>
-            </div>
-            <div class="plan-box">
-                <h3>Student Plan</h3>
-                <p>$80</p>
-                <small>Discounted</small><br>
-                <button>Join</button>
-            </div>
-
+            {% endfor %}
         </div>
+
+        <button class="arrow right-arrow" onclick="scrollSlider(1)">›</button>
     </div>
 </div>
 <div class="classes-section">
     <h2>TODAY'S CLASSES</h2>
-    <p>6:00 PM → CrossFit | 7:00 PM → Yoga Flow | 8:00 PM → Spinning</p>
+    {% if today_classes %}
+        <p>
+            {% for c in today_classes|slice:":3" %}
+                {{ c.start_time|date:"g:i A" }} → {{ c.name }}{% if not forloop.last %} | {% endif %}
+            {% endfor %}
+        </p>
+    {% else %}
+        <p>No classes scheduled for today</p>
+    {% endif %}
 
     <div class="class-btns">
         <button>View Full Schedule</button>
         <button>Meet Our Trainers</button>
     </div>
 </div>
-<footer>
-    <a href="#">About</a>
-    <a href="#">Locations</a>
-    <a href="#">Contact</a>
-    <a href="#">Terms</a>
-    <a href="#">Privacy</a>
-</footer>
+
 <script>
-function scrollSlider(value) {
-    document.getElementById("plansSlider").scrollBy({
-        left: value,
+function scrollSlider(direction) {
+    const slider = document.getElementById("plansSlider");
+    const card = slider.querySelector(".plan-box");
+    if (!card) return;
+    const cardWidth = card.offsetWidth;
+    slider.scrollBy({
+        left: direction * cardWidth,
         behavior: "smooth"
     });
 }
 </script>
 
+{% endblock %}

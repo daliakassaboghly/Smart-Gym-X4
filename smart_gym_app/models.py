@@ -1,6 +1,8 @@
 from django.db import models
 from django.contrib.auth.hashers import make_password, check_password
 from datetime import datetime, timedelta, date, time
+from decimal import Decimal
+from django.db.models import Case, When, IntegerField
 import re
 
 class UserManager(models.Manager):
@@ -151,6 +153,56 @@ class AttendanceManager(models.Manager):
             errors["time"] = "You can only take attendance at or after the class start time."
             return errors
         return errors
+    
+class MembershipPlanManager(models.Manager):
+    def validate_create(self, post_data):
+        errors = {}
+        if "name" not in post_data or not post_data["name"]:
+            errors["name"] = "Name is required."
+            return errors
+        if "plan_type" not in post_data or not post_data["plan_type"]:
+            errors["plan_type"] = "Plan type is required."
+            return errors
+        plan_type = post_data["plan_type"]
+        if plan_type not in ["time", "sessions"]:
+            errors["plan_type"] = "Plan type must be time or sessions."
+            return errors
+        if "price" not in post_data or not post_data["price"]:
+            errors["price"] = "Price is required."
+            return errors
+        try:
+            price_value = Decimal(post_data["price"])
+        except:
+            errors["price"] = "Invalid price format."
+            return errors
+        if price_value <= 0:
+            errors["price"] = "Price must be greater than zero."
+            return errors
+        if plan_type == "time":
+            if "duration_days" not in post_data or not post_data["duration_days"]:
+                errors["duration_days"] = "Duration in days is required for time-based plans."
+                return errors
+            try:
+                duration_value = int(post_data["duration_days"])
+            except ValueError:
+                errors["duration_days"] = "Duration days must be a number."
+                return errors
+            if duration_value <= 0:
+                errors["duration_days"] = "Duration days must be greater than zero."
+                return errors
+        if plan_type == "sessions":
+            if "sessions_count" not in post_data or not post_data["sessions_count"]:
+                errors["sessions_count"] = "Sessions count is required for sessions-based plans."
+                return errors
+            try:
+                sessions_value = int(post_data["sessions_count"])
+            except:
+                errors["sessions_count"] = "Sessions count must be a number."
+                return errors
+            if sessions_value <= 0:
+                errors["sessions_count"] = "Sessions count must be greater than zero."
+                return errors
+        return errors
 
 
 class User(models.Model):
@@ -172,6 +224,7 @@ class MembershipPlan(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     plan_type = models.CharField(max_length=45)
     sessions_count = models.IntegerField(null=True, blank=True)
+    objects = MembershipPlanManager()
 
 
 
@@ -384,7 +437,14 @@ def get_current_user(user_id):
 
 
 def get_all_membership_plans():
-    return MembershipPlan.objects.all().order_by("price")
+    return MembershipPlan.objects.annotate(
+        plan_type_order=Case(
+            When(plan_type="time", then=0),
+            When(plan_type="sessions", then=1),
+            default=2,
+            output_field=IntegerField(),
+        )
+    ).order_by("plan_type_order", "price")
 
 
 def get_user_memberships(user):
@@ -527,3 +587,24 @@ def create_class_booking_for_user(user, gym_class):
         status="booked",
     )
     return booking
+
+
+def create_membership_plan_from_post(post_data):
+    name = post_data["name"]
+    plan_type = post_data["plan_type"]
+    description = post_data.get("description") or ""
+    price = Decimal(post_data["price"])
+    duration_days = 0
+    sessions_count = None
+    if plan_type == "time":
+        duration_days = int(post_data["duration_days"])
+    if plan_type == "sessions":
+        sessions_count = int(post_data["sessions_count"])
+    return MembershipPlan.objects.create(
+        name=name,
+        duration_days=duration_days,
+        price=price,
+        description=description,
+        plan_type=plan_type,
+        sessions_count=sessions_count,
+    )
