@@ -35,4 +35,5 @@ urlpatterns = [
         "classes/book/",views.class_booking_post, name="class_booking_post",
     ),
     path('about/', views.about_page),
+    path('contact/', views.contact_page),
 ]

@@ -331,3 +331,6 @@ def class_booking_post(request):
 
 def about_page(request):
     return render(request, "about_us.html")
+
+def contact_page(request):
+    return render(request, "contact_page.html")

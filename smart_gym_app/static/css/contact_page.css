@@ -1,0 +1,70 @@
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    :root {
+        --sgx-cyan: #06b6d4;
+        --sgx-light-bg: #f4f7f9;
+        --sgx-text-color: #212529;
+        --sgx-card-bg: #ffffff;
+    }
+
+    body {
+        background-color: var(--sgx-light-bg);
+        color: var(--sgx-text-color);
+    }
+
+    .btn-cyan {
+        background-color: var(--sgx-cyan);
+        border-color: var(--sgx-cyan);
+        color: white;
+        font-weight: 600;
+        transition: all 0.2s;
+    }
+
+    .btn-cyan:hover {
+        background-color: #0e7490;
+        border-color: #0e7490;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 6px rgba(6, 182, 212, 0.3);
+    }
+
+    .contact-header {
+        background-color: #fff;
+        padding: 3rem 0;
+        border-bottom: 1px solid #e9ecef;
+    }
+
+    .contact-info-card {
+        background: white;
+        border: none;
+        border-radius: 1rem;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02);
+        height: 100%;
+        transition: transform 0.2s;
+    }
+
+    .contact-info-card:hover {
+        transform: translateY(-3px);
+    }
+
+    .icon-box {
+        width: 50px;
+        height: 50px;
+        background-color: rgba(6, 182, 212, 0.1);
+        color: var(--sgx-cyan);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .form-control:focus,
+    .form-select:focus {
+        border-color: var(--sgx-cyan);
+        box-shadow: 0 0 0 0.25rem rgba(6, 182, 212, 0.25);
+    }
