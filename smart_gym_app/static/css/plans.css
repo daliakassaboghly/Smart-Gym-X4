@@ -1,0 +1,28 @@
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background-color: #ffffff;
+        }
+        .logo{
+            width: 300px;
+            height: 100px;            
+        }
+        nav{
+            display: flex;
+            justify-content: space-between;
+            padding: 20px 40px;
+            font-size: 18px;
+        }
+        .booke{
+           background-color: #a5f8a5;
+        }
+        .cancel{
+            background-color: pink;
+        }
+        .View{
+            background-color: #a5ddff;
+        }
+        .graybutton{
+            background-color: rgb(222, 214, 214);
+        }
+

@@ -1,0 +1,29 @@
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/plans.css' %}">
+    <nav>
+        <img src="{% static 'smart_gym_app/static/img/logo-smart-gym.jpeg' %}" alt="logo" class="logo">
+        <p>{{user}}</p>
+    </nav>
+    <article>
+        <section>
+            <h1>welcom back,{{user}}!</h1>
+            <p>membershib: gold plan-{{Active}}</p><br>
+            <p>Expires:{{data}}|visits this month:18/20</p>
+        </section>
+        -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+        <section>
+            <h1>TDAYS CLASSES</h1>
+            <p>{{time}} {{coach name}} <button class="booke">booke</button> <button class="cancel">cancel</button></p>
+        </section>
+                -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+        <section>
+            <h1>upcoming booking</h1>
+            <p>{{data-time}}{{class-name}}<button class="View">View</button></p>
+            <p>{{data-time}}{{class-name}}<button class="View">View</button></p>
+        </section>
+        <section>
+            <h1>MY PROGRESS</h1>
+            <p>Attendace rate: {{rate}}{{class attendace}}</p>
+        </section>        
+        <p><button class="graybutton">view full schedule</button> <button class="graybutton">renew membership</button> <button class="graybutton">my profile</button></p>
+    </article>

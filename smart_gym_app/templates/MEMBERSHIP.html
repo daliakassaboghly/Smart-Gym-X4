@@ -1,0 +1,75 @@
+{% extends 'plans.html' %}
+{% load static %}
+{% block title %}MEMBERSHIP{% endblock %}
+{% block content %}
+<link rel="smart_gym_app/static/css/MEMBERSHIP.css" href="MEMBERSHIP.css">
+<div class="hero">
+    <button>Join Now — Free Trial</button>
+</div>
+<div class="membership-section">
+    <h2>MEMBERSHIP PLANS</h2>
+
+    <div class="slider-container">
+        <button class="arrow left-arrow" onclick="scrollSlider(-300)">‹</button>
+        <button class="arrow right-arrow" onclick="scrollSlider(300)">›</button>
+
+        <div class="slider" id="plansSlider">
+            <div class="plan-box">
+                <h3>Monthly</h3>
+                <p>$100</p>
+                <small>Unlimited Access</small><br>
+                <button>Join</button>
+            </div>
+            <div class="plan-box">
+                <h3>3 Months (-10%)</h3>
+                <p>$200</p>
+                <small>Unlimited Access</small><br>
+                <button>Join</button>
+            </div>
+            <div class="plan-box">
+                <h3>Yearly (-25%)</h3>
+                <p>$400</p>
+                <small>Unlimited + Guest</small><br>
+                <button>Join</button>
+            </div>
+            <div class="plan-box">
+                <h3>VIP Plan</h3>
+                <p>$600</p>
+                <small>Sauna + Trainer</small><br>
+                <button>Join</button>
+            </div>
+            <div class="plan-box">
+                <h3>Student Plan</h3>
+                <p>$80</p>
+                <small>Discounted</small><br>
+                <button>Join</button>
+            </div>
+
+        </div>
+    </div>
+</div>
+<div class="classes-section">
+    <h2>TODAY'S CLASSES</h2>
+    <p>6:00 PM → CrossFit | 7:00 PM → Yoga Flow | 8:00 PM → Spinning</p>
+
+    <div class="class-btns">
+        <button>View Full Schedule</button>
+        <button>Meet Our Trainers</button>
+    </div>
+</div>
+<footer>
+    <a href="#">About</a>
+    <a href="#">Locations</a>
+    <a href="#">Contact</a>
+    <a href="#">Terms</a>
+    <a href="#">Privacy</a>
+</footer>
+<script>
+function scrollSlider(value) {
+    document.getElementById("plansSlider").scrollBy({
+        left: value,
+        behavior: "smooth"
+    });
+}
+</script>
+

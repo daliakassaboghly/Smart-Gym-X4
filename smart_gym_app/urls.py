@@ -6,6 +6,7 @@ urlpatterns = [
     path('login/', views.auth_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
     path("membership/plans/", views.membership_plans_view, name="membership_plans"),
+    path('about/', views.about, name='about_us'),
     path(
         "membership/confirm/<int:plan_id>/",views.membership_confirmation_get,name="membership_confirm_get",
     ),
