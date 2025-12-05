@@ -1,7 +1,7 @@
-import re
 from django.db import models
 from django.contrib.auth.hashers import make_password, check_password
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta, date, time
+import re
 
 class UserManager(models.Manager):
     pass
@@ -140,6 +140,18 @@ class ClassBookingManager(models.Manager):
             return errors
         return errors
 
+class AttendanceManager(models.Manager):
+    def validate_attendance_submission(self, trainer, gym_class):
+        errors = {}
+        if gym_class.trainer != trainer:
+            errors["trainer"] = "You are not allowed to take attendance for this class."
+            return errors
+        now = datetime.now()
+        if now < gym_class.start_time:
+            errors["time"] = "You can only take attendance at or after the class start time."
+            return errors
+        return errors
+
 
 class User(models.Model):
     full_name = models.CharField(max_length=100)
@@ -215,6 +227,8 @@ class Attendance(models.Model):
     status = models.CharField(max_length=45)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    objects = AttendanceManager()
+
 
 
 def register_validator(postData):
@@ -296,6 +310,7 @@ def create_trainer(user_id, postData):
     )
     return trainer
 
+    
 def membership_can_modify(membership):
     now = datetime.now()
     if membership.status not in ["pending", "active"]:
@@ -359,6 +374,8 @@ def update_membership_from_post(membership, post_data):
     return membership
 
 
+
+
 def get_current_user(user_id):
     try:
         return User.objects.get(id=user_id)
@@ -399,6 +416,102 @@ def get_trainer_classes_for_range(trainer, start, end):
 def get_upcoming_classes():
     now = datetime.now()
     return GymClass.objects.filter(start_time__gte=now).order_by("start_time")
+
+def create_class_booking_for_user(user, gym_class):
+    membership = get_user_active_membership(user)
+    now = datetime.now()
+    if membership and membership.plan.plan_type == "sessions":
+        if membership.remaining_sessions is not None:
+            membership.remaining_sessions -= 1
+            membership.save()
+    booking = ClassBooking.objects.create(
+        user=user,
+        gym_class=gym_class,
+        booking_time=now,
+        status="booked",
+    )
+    return booking
+
+
+
+def get_trainer_for_user(user):
+    try:
+        return Trainer.objects.get(user=user)
+    except Trainer.DoesNotExist:
+        return None
+
+
+def get_gym_class_for_trainer(gym_class_id, trainer):
+    try:
+        return GymClass.objects.get(id=gym_class_id, trainer=trainer)
+    except GymClass.DoesNotExist:
+        return None
+
+
+def get_class_bookings_for_attendance(gym_class):
+    return ClassBooking.objects.filter(
+        gym_class=gym_class,
+        status__in=["booked", "pending"],
+    ).select_related("user")
+
+
+def get_attendance_for_class(gym_class):
+    return Attendance.objects.filter(gym_class=gym_class)
+
+
+def save_class_attendance(gym_class, attendance_dict):
+    now = datetime.now()
+    for user_id, status in attendance_dict.items():
+        try:
+            user = User.objects.get(id=user_id)
+        except User.DoesNotExist:
+            continue
+        existing = Attendance.objects.filter(user=user, gym_class=gym_class).first()
+        if existing:
+            existing.status = status
+            existing.attendance_time = now
+            existing.save()
+        else:
+            Attendance.objects.create(
+                user=user,
+                gym_class=gym_class,
+                attendance_time=now,
+                status=status,
+            )
+
+
+
+def get_membership_plan_by_id(plan_id):
+    try:
+        return MembershipPlan.objects.get(id=plan_id)
+    except MembershipPlan.DoesNotExist:
+        return None
+
+
+def create_gym_class_from_post(trainer, post_data):
+    name = post_data["name"]
+    description = post_data.get("description") or ""
+    start_time = datetime.fromisoformat(post_data["start_time"])
+    end_time = datetime.fromisoformat(post_data["end_time"])
+    capacity = int(post_data["capacity"])
+    class_type = post_data["class_type"]
+    return GymClass.objects.create(
+        name=name,
+        description=description,
+        trainer=trainer,
+        start_time=start_time,
+        end_time=end_time,
+        capacity=capacity,
+        class_type=class_type,
+    )
+
+
+def get_gym_class_by_id(gym_class_id):
+    try:
+        return GymClass.objects.get(id=gym_class_id)
+    except GymClass.DoesNotExist:
+        return None
+
 
 def create_class_booking_for_user(user, gym_class):
     membership = get_user_active_membership(user)
