@@ -1,6 +1,9 @@
+import json
+from django.http import JsonResponse
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from datetime import datetime, timedelta, date, time
+from django.views.decorators.csrf import csrf_exempt
 import requests
 from smart_gym_project import settings
 from . import models
@@ -326,7 +329,7 @@ def contact_page(request):
         subject = request.POST.get('subject')
         message = request.POST.get('message')
 
-        api_key = settings.ABSTRACT_API_KEY  # Add your key in settings.py
+        api_key = settings.ABSTRACT_API_KEY
         validation_url = f"https://emailvalidation.abstractapi.com/v1/?api_key={api_key}&email={email}"
         
         try:
@@ -409,3 +412,33 @@ def trainer_attendance_post(request):
     models.save_class_attendance(gym_class, attendance_dict)
     messages.success(request, "Attendance saved successfully.")
     return redirect("trainer_attendance_get", gym_class_id=gym_class.id)
+
+@csrf_exempt
+def validate_email_api(request):
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.body)
+            email = data.get('email', '')
+            
+            api_key = settings.EMAIL_VALIDATION_API_KEY
+            url = f'https://emailvalidation.abstractapi.com/v1/?api_key={api_key}&email={email}'
+            
+            response = requests.get(url, timeout=5)
+            
+            if response.status_code == 200:
+                result = response.json()
+                return JsonResponse({
+                    'is_valid': result.get('deliverability') != 'UNDELIVERABLE',
+                    'is_valid_format': result.get('is_valid_format', {}).get('value', False),
+                    'is_mx_found': result.get('is_mx_found', {}).get('value', False),
+                    'is_disposable': result.get('is_disposable_email', {}).get('value', False),
+                    'quality_score': result.get('quality_score', 0),
+                    'message': 'Email validation completed'
+                })
+            else:
+                return JsonResponse({'error': 'API request failed'}, status=500)
+                
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=400)
+    
+    return JsonResponse({'error': 'Invalid request method'}, status=405)
