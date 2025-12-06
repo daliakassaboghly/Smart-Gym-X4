@@ -2,7 +2,7 @@ import requests
 from django import forms
 from django.core.exceptions import ValidationError
 from django.conf import settings
-
+from .models import User, Trainer
 
 class ContactForm(forms.Form):
     name = forms.CharField(
@@ -89,3 +89,28 @@ class ContactForm(forms.Form):
             )
             return email
         
+class ProfileUpdateForm(forms.ModelForm):
+    full_name = forms.CharField(max_length=100, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    phone = forms.CharField(max_length=20, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    avatar = forms.ImageField(
+        widget=forms.FileInput(attrs={'class': 'form-control'}),
+        required=False
+    )
+
+    class Meta:
+        model = User
+        fields = ['full_name', 'phone', 'avatar']
+
+
+class CoachProfileForm(forms.ModelForm):
+    specialization = forms.CharField(
+        max_length=100,
+        widget=forms.TextInput(attrs={'class': 'form-control'})
+    )
+    bio = forms.CharField(
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 4})
+    )
+
+    class Meta:
+        model = Trainer
+        fields = ['specialization', 'bio']
