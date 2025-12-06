@@ -1,12 +1,13 @@
 {% extends 'layout.html' %}
 {% load static %}
 {% block title %}Contact{% endblock %}
+
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/contact_page.css' %}">
 
-<header class="contact-header text-center">
+<header class="contact-header text-center py-5">
     <div class="container">
-        <h1 class="fw-bold mb-2">Get in Touch</h1>
+        <h1 class="fw-bold mb-3">Get in Touch</h1>
         <p class="text-muted lead mx-auto" style="max-width: 600px;">
             Have questions about booking a trainer, managing your gym profile, or technical support? We're here to help.
         </p>
@@ -15,39 +16,55 @@
 
 <section class="container py-5">
     <div class="row g-5 justify-content-center">
+        {% if messages %}
+            <div class="col-6">
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
 
         <div class="col-lg-7">
-            <div class="bg-white p-4 p-md-5 rounded-4 shadow-sm border border-light">
+            <div class="bg-white p-4 p-md-5 rounded-4 shadow-sm border">
                 <h3 class="fw-bold mb-4">Send us a Message</h3>
-                <form>
+                
+                <form method="POST">
+                    {% csrf_token %}
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label for="name" class="form-label">Full Name</label>
-                            <input type="text" class="form-control" id="name" placeholder="Enter Name" required>
+                            {{ form.name }}
+                            {% if form.name.errors %}
+                                {% for error in form.name.errors %}
+                                    <div class="text-danger small mt-1">{{ error }}</div>
+                                {% endfor %}
+                            {% endif %}
                         </div>
                         <div class="col-md-6">
-                            <label for="email" class="form-label">Email Address</label>
-                            <input type="email" class="form-control" id="email" placeholder="name@example.com" required>
+                            {{ form.email }}
+                            {% if form.email.errors %}
+                                {% for error in form.email.errors %}
+                                    <div class="text-danger small mt-1">{{ error }}</div>
+                                {% endfor %}
+                            {% endif %}
                         </div>
 
                         <div class="col-12">
-                            <label for="subject" class="form-label">Subject</label>
-                            <select class="form-select" id="subject" aria-label="Default select example">
-                                <option selected>General Inquiry</option>
-                                <option value="1">I'm a Coach (Registration Help)</option>
-                                <option value="2">I'm a Gym Owner (Partnership)</option>
-                                <option value="3">Billing & Refunds</option>
-                                <option value="4">Technical Support</option>
-                            </select>
+                            {{ form.subject }}
                         </div>
 
                         <div class="col-12">
-                            <label for="message" class="form-label">Message</label>
-                            <textarea class="form-control" id="message" rows="5"
-                                placeholder="How can we help you today?" required></textarea>
+                            {{ form.message }}
+                            {% if form.message.errors %}
+                                {% for error in form.message.errors %}
+                                    <div class="text-danger small mt-1">{{ error }}</div>
+                                {% endfor %}
+                            {% endif %}
                         </div>
 
-                        <div class="col-12 mt-4">
+                         <div class="col-12 mt-4">
                             <button type="submit" class="btn btn-cyan px-5 py-2 w-100 w-md-auto">
                                 Send Message <i class="bi bi-send ms-2"></i>
                             </button>
@@ -143,5 +160,84 @@
     </div>
 </section>
 
+{% endblock %}
 
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const emailInput = document.getElementById('email');
+    const emailFeedback = document.createElement('div');
+    emailFeedback.className = 'form-text';
+    emailInput.parentNode.appendChild(emailFeedback);
+    
+    let emailValidationTimeout;
+    
+    emailInput.addEventListener('input', function() {
+        clearTimeout(emailValidationTimeout);
+        emailFeedback.textContent = 'Checking email...';
+        emailFeedback.className = 'form-text text-info';
+        
+        const email = this.value.trim();
+        
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            emailFeedback.textContent = 'Please enter a valid email address';
+            emailFeedback.className = 'form-text text-danger';
+            return;
+        }
+        
+        emailValidationTimeout = setTimeout(() => {
+            validateEmailWithAPI(email);
+        }, 1000);
+    });
+    
+    function validateEmailWithAPI(email) {
+        fetch('/validate-email/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({ email: email })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.is_valid && data.is_valid_format && data.is_mx_found) {
+                emailFeedback.textContent = '✓ Valid email address';
+                emailFeedback.className = 'form-text text-success';
+                emailInput.classList.remove('is-invalid');
+                emailInput.classList.add('is-valid');
+            } else {
+                emailFeedback.textContent = '✗ Invalid or undeliverable email address';
+                emailFeedback.className = 'form-text text-danger';
+                emailInput.classList.remove('is-valid');
+                emailInput.classList.add('is-invalid');
+            }
+            
+            if (data.is_disposable) {
+                emailFeedback.textContent += ' (Disposable email detected)';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            emailFeedback.textContent = 'Unable to verify email at this time';
+            emailFeedback.className = 'form-text text-warning';
+        });
+    }
+    
+    const contactForm = document.querySelector('form');
+    contactForm.addEventListener('submit', function(event) {
+        const email = emailInput.value.trim();
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        
+        if (!emailRegex.test(email)) {
+            event.preventDefault();
+            emailFeedback.textContent = 'Please enter a valid email address before submitting';
+            emailFeedback.className = 'form-text text-danger';
+            emailInput.focus();
+            return false;
+        }
+    });
+});
+</script>
 {% endblock %}
