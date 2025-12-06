@@ -25,7 +25,21 @@ SECRET_KEY = 'django-insecure-f@vpx!-hku@rcb8rt%71!8wrnl!8cld^u&6zj2_5zctq*f8v+9
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-EMAIL_VALIDATION_API_KEY = 'your_api_key_here' 
+
+
+ABSTRACT_API_KEY = '0cc9e695a4404bf7b6105051f3d3d005'
+EMAIL_VALIDATION_ENABLED = True
+
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = 'your-email@gmail.com'
+EMAIL_HOST_PASSWORD = 'your-app-password'
+DEFAULT_FROM_EMAIL = 'noreply@smartgymx4.com'
+CONTACT_EMAIL = 'support@smartgymx4.com'
+
+ABSTRACT_API_BASE_URL = 'https://emailreputation.abstractapi.com/v1/'
 
 ALLOWED_HOSTS = []
 
