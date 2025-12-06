@@ -21,5 +21,6 @@ urlpatterns = [
     path("trainer/classes/attendance/submit/", views.trainer_attendance_post, name="trainer_attendance_post"),
     path('about/', views.about_page),
     path('contact/', views.contact_page, name='contact'),
+    path('profile/', views.profile_view, name='profile'),
 
 ]
