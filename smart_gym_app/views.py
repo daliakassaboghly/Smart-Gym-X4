@@ -1,6 +1,8 @@
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from datetime import datetime, timedelta, date, time
+import requests
+from smart_gym_project import settings
 from . import models
 
 
@@ -318,6 +320,28 @@ def about_page(request):
     return render(request, "about_us.html")
 
 def contact_page(request):
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        email = request.POST.get('email')
+        subject = request.POST.get('subject')
+        message = request.POST.get('message')
+
+        api_key = settings.ABSTRACT_API_KEY  # Add your key in settings.py
+        validation_url = f"https://emailvalidation.abstractapi.com/v1/?api_key={api_key}&email={email}"
+        
+        try:
+            response = requests.get(validation_url)
+            data = response.json()
+            
+            if data.get('deliverability') != 'DELIVERABLE':
+                messages.error(request, 'Invalid or undeliverable email address.')
+                return render(request, 'contact.html', {'name': name, 'email': email, 'subject': subject, 'message': message})
+        except Exception as e:
+            messages.error(request, 'Email validation failed. Please try again.')
+            return render(request, 'contact.html', {'name': name, 'email': email, 'subject': subject, 'message': message})
+
+        messages.success(request, 'Your message has been sent successfully!')
+        return redirect('contact')
     return render(request, "contact_page.html")
 
 def trainer_attendance_get(request, gym_class_id):
