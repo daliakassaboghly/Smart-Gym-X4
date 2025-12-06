@@ -5,8 +5,8 @@ from django.contrib import messages
 from datetime import datetime, timedelta, date, time
 from django.views.decorators.csrf import csrf_exempt
 from django.core.mail import send_mail, BadHeaderError
-from .forms import ContactForm
-from .utils.email_validator import EmailValidator
+from .forms import CoachProfileForm, ContactForm, ProfileUpdateForm
+from django.contrib.auth.decorators import login_required
 import requests
 from smart_gym_project import settings
 from . import models
@@ -481,3 +481,41 @@ def validate_email_api(request):
             return JsonResponse({'error': str(e)}, status=400)
     
     return JsonResponse({'error': 'Invalid request method'}, status=405)
+
+
+@login_required
+def profile_view(request):
+    user = request.user
+
+    if request.method == 'POST':
+        profile_form = ProfileUpdateForm(request.POST, request.FILES, instance=user)
+        if profile_form.is_valid():
+            profile_form.save()
+            messages.success(request, 'Profile updated successfully!')
+            
+            if user.role == 'coach':
+                try:
+                    trainer = models.Trainer.objects.get(user=user)
+                    coach_form = CoachProfileForm(request.POST, instance=trainer)
+                    if coach_form.is_valid():
+                        coach_form.save()
+                        messages.success(request, 'Coach profile updated!')
+                except models.Trainer.DoesNotExist:
+                    pass
+            return redirect('profile')
+    else:
+        profile_form = ProfileUpdateForm(instance=user)
+        coach_form = None
+        if user.role == 'coach':
+            try:
+                trainer = models.Trainer.objects.get(user=user)
+                coach_form = CoachProfileForm(instance=trainer)
+            except models.Trainer.DoesNotExist:
+                coach_form = CoachProfileForm()
+
+    context = {
+        'user': user,
+        'profile_form': profile_form,
+        'coach_form': coach_form,
+    }
+    return render(request, 'profile.html', context)
