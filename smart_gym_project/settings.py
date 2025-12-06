@@ -30,9 +30,9 @@ EMAIL_HOST = 'smtp.resend.com'
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = 'resend'
-EMAIL_HOST_PASSWORD = 're_EnRq6SJA_124zxhY27WSRH52BKBo6ZfkD' 
-DEFAULT_FROM_EMAIL = 'SmartGym X4 <SmartGym@resend.dev>'
-CONTACT_EMAIL = 'hosamshaban2001@gmail.com' 
+EMAIL_HOST_PASSWORD = 're_EnRq6SJA_124zxhY27WSRH52BKBo6ZfkD'
+DEFAULT_FROM_EMAIL = 'SmartGym X4 <hello@resend.dev>'
+CONTACT_EMAIL = 'hosamshaban2001@gmail.com'
 
 ABSTRACT_API_KEY = '0cc9e695a4404bf7b6105051f3d3d005'
 EMAIL_VALIDATION_ENABLED = True

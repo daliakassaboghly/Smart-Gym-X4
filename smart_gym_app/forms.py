@@ -65,10 +65,6 @@ class ContactForm(forms.Form):
             ]
             domain = email.split('@')[-1].lower()
             if domain in free_domains:
-                self.add_error(
-                    'email',
-                    'Note: Gmail/Yahoo/Outlook emails may have delayed delivery, but your message will be sent.'
-                )
                 return email
 
             if data.get('is_disposable_email', {}).get('value', False):
@@ -92,3 +88,4 @@ class ContactForm(forms.Form):
                 'Email verification failed, but your message will be sent.'
             )
             return email
+        

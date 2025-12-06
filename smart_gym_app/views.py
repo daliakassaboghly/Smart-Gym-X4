@@ -338,8 +338,8 @@ def contact_page(request):
                 'general': 'General Inquiry',
                 'coach': "I'm a Coach (Registration Help)",
                 'gym_owner': "I'm a Gym Owner (Partnership)",
-                'billing': "Billing & Refunds",
-                'technical': "Technical Support",
+                'billing': 'Billing & Refunds',
+                'technical': 'Technical Support',
             }
 
             admin_subject = f"[SmartGym X4] {subject_map.get(subject_choice, 'General')}"
@@ -349,13 +349,14 @@ New Contact Form Submission
 
 Name: {name}
 Email: {email}
-Subject: {subject_map.get(subject_choice, 'General')}
+Subject: {subject_map.get(subject_choice)}
 
 Message:
 {message}
 """
 
             try:
+                # إرسال للأدمن (أنت)
                 send_mail(
                     admin_subject,
                     admin_message,
@@ -364,25 +365,25 @@ Message:
                     fail_silently=False,
                 )
 
+                # إرسال تأكيد للعميل (ما يأثرش لو ما وصلش)
                 send_mail(
                     'Thank you for contacting SmartGym X4!',
-                    f"Dear {name},\n\nThank you for reaching out! We have received your message and will get back to you within 24 hours.\n\nBest regards,\nThe SmartGym X4 Team",
+                    f"Dear {name},\n\nWe received your message and will reply within 24 hours.\n\nBest,\nSmartGym X4 Team",
                     'SmartGym X4 <hello@resend.dev>',
                     [email],
                     fail_silently=True,
                 )
 
-                messages.success(request, 'Your message has been sent successfully! We will contact you soon.')
+                messages.success(request, 'Your message has been sent successfully!')
                 return redirect('contact')
 
             except Exception as e:
-                messages.error(request, 'An error occurred while sending your message. Please try again later.')
-
+                messages.error(request, 'Failed to send message. Please try again.')
         else:
+            # أخطاء الفورم
             for field, errors in form.errors.items():
                 for error in errors:
                     messages.error(request, error)
-
     else:
         form = ContactForm()
 
