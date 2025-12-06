@@ -75,7 +75,7 @@ def auth_view(request):
                 request.session['role'] = user.role
 
                 if user.role == 'coach':
-                    return redirect('coach_setup')
+                    return redirect('home')
 
                 return redirect('home')
 
@@ -483,16 +483,20 @@ def validate_email_api(request):
     return JsonResponse({'error': 'Invalid request method'}, status=405)
 
 
-@login_required
 def profile_view(request):
-    user = request.user
+    if 'user_id' not in request.session:
+        return redirect('login')
+    try:
+        user = models.User.objects.get(id=request.session['user_id'])
+    except models.User.DoesNotExist:
+        return redirect('login')
 
     if request.method == 'POST':
         profile_form = ProfileUpdateForm(request.POST, request.FILES, instance=user)
         if profile_form.is_valid():
             profile_form.save()
             messages.success(request, 'Profile updated successfully!')
-            
+
             if user.role == 'coach':
                 try:
                     trainer = models.Trainer.objects.get(user=user)
@@ -502,6 +506,7 @@ def profile_view(request):
                         messages.success(request, 'Coach profile updated!')
                 except models.Trainer.DoesNotExist:
                     pass
+
             return redirect('profile')
     else:
         profile_form = ProfileUpdateForm(instance=user)

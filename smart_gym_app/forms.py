@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.conf import settings
 from .models import User, Trainer
 
+
 class ContactForm(forms.Form):
     name = forms.CharField(
         max_length=100,
