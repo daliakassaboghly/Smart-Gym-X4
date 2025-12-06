@@ -17,7 +17,7 @@
 <section class="container py-5">
     <div class="row g-5 justify-content-center">
         {% if messages %}
-            <div class="col-12">
+            <div class="col-6">
                 {% for message in messages %}
                     <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
                         {{ message }}
@@ -64,9 +64,9 @@
                             {% endif %}
                         </div>
 
-                        <div class="col-12 mt-4">
+                         <div class="col-12 mt-4">
                             <button type="submit" class="btn btn-cyan px-5 py-2 w-100 w-md-auto">
-                                Send Message
+                                Send Message <i class="bi bi-send ms-2"></i>
                             </button>
                         </div>
                     </div>

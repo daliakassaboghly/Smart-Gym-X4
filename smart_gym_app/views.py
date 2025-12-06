@@ -356,7 +356,6 @@ Message:
 """
 
             try:
-                # إرسال للأدمن (أنت)
                 send_mail(
                     admin_subject,
                     admin_message,
@@ -365,7 +364,6 @@ Message:
                     fail_silently=False,
                 )
 
-                # إرسال تأكيد للعميل (ما يأثرش لو ما وصلش)
                 send_mail(
                     'Thank you for contacting SmartGym X4!',
                     f"Dear {name},\n\nWe received your message and will reply within 24 hours.\n\nBest,\nSmartGym X4 Team",
@@ -380,7 +378,6 @@ Message:
             except Exception as e:
                 messages.error(request, 'Failed to send message. Please try again.')
         else:
-            # أخطاء الفورم
             for field, errors in form.errors.items():
                 for error in errors:
                     messages.error(request, error)
