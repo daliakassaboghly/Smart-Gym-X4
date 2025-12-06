@@ -5,8 +5,8 @@ from django.contrib import messages
 from datetime import datetime, timedelta, date, time
 from django.views.decorators.csrf import csrf_exempt
 from django.core.mail import send_mail, BadHeaderError
-from .forms import ContactForm
-from .utils.email_validator import EmailValidator
+from .forms import CoachProfileForm, ContactForm, ProfileUpdateForm
+from django.contrib.auth.decorators import login_required
 import requests
 from smart_gym_project import settings
 from . import models
@@ -75,7 +75,7 @@ def auth_view(request):
                 request.session['role'] = user.role
 
                 if user.role == 'coach':
-                    return redirect('coach_setup')
+                    return redirect('home')
 
                 return redirect('home')
 
@@ -481,3 +481,23 @@ def validate_email_api(request):
             return JsonResponse({'error': str(e)}, status=400)
     
     return JsonResponse({'error': 'Invalid request method'}, status=405)
+
+
+def profile_view(request):
+    if 'user_id' not in request.session:
+        return redirect('login')
+
+    try:
+        user = models.User.objects.get(id=request.session['user_id'])
+    except models.User.DoesNotExist:
+        return redirect('login')
+
+    trainer = None
+    if user.role == 'coach':
+        trainer = models.Trainer.objects.get(user=user)
+
+    context = {
+        'user': user,
+        'trainer': trainer,
+    }
+    return render(request, 'profile_view.html', context)
