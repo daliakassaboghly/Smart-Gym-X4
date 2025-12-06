@@ -325,6 +325,69 @@ def class_booking_post(request):
 def about_page(request):
     return render(request, "about_us.html")
 
+def contact_page(request):
+    if request.method == 'POST':
+        form = ContactForm(request.POST)
+        if form.is_valid():
+            name = form.cleaned_data['name']
+            email = form.cleaned_data['email']
+            subject_choice = form.cleaned_data['subject']
+            message = form.cleaned_data['message']
+
+            subject_map = {
+                'general': 'General Inquiry',
+                'coach': "I'm a Coach (Registration Help)",
+                'gym_owner': "I'm a Gym Owner (Partnership)",
+                'billing': "Billing & Refunds",
+                'technical': "Technical Support",
+            }
+
+            admin_subject = f"[SmartGym X4] {subject_map.get(subject_choice, 'General')}"
+
+            admin_message = f"""
+New Contact Form Submission
+
+Name: {name}
+Email: {email}
+Subject: {subject_map.get(subject_choice, 'General')}
+
+Message:
+{message}
+"""
+
+            try:
+                send_mail(
+                    admin_subject,
+                    admin_message,
+                    'SmartGym X4 <hello@resend.dev>',
+                    ['hosamshaban2001@gmail.com'],
+                    fail_silently=False,
+                )
+
+                send_mail(
+                    'Thank you for contacting SmartGym X4!',
+                    f"Dear {name},\n\nThank you for reaching out! We have received your message and will get back to you within 24 hours.\n\nBest regards,\nThe SmartGym X4 Team",
+                    'SmartGym X4 <hello@resend.dev>',
+                    [email],
+                    fail_silently=True,
+                )
+
+                messages.success(request, 'Your message has been sent successfully! We will contact you soon.')
+                return redirect('contact')
+
+            except Exception as e:
+                messages.error(request, 'An error occurred while sending your message. Please try again later.')
+
+        else:
+            for field, errors in form.errors.items():
+                for error in errors:
+                    messages.error(request, error)
+
+    else:
+        form = ContactForm()
+
+    return render(request, 'contact_page.html', {'form': form})
+
 def trainer_attendance_get(request, gym_class_id):
     if "user_id" not in request.session:
         return redirect("login")
