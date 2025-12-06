@@ -6,7 +6,6 @@ from datetime import datetime, timedelta, date, time
 from django.views.decorators.csrf import csrf_exempt
 from django.core.mail import send_mail, BadHeaderError
 from .forms import ContactForm
-from smart_gym_project.smart_gym_app.forms import ContactForm
 from .utils.email_validator import EmailValidator
 import requests
 from smart_gym_project import settings
