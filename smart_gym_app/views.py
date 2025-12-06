@@ -79,9 +79,6 @@ def logout_view(request):
     messages.success(request, 'Logged out successfully.')
     return redirect('login')
 
-def about(request):
-    return render(request, 'about_us.html', {'page_title': 'About Us'})
-
 def membership_plans_view(request):
     current_user = None
     memberships = None
@@ -319,10 +316,6 @@ def about_page(request):
 
 def contact_page(request):
     return render(request, "contact_page.html")
-
-
-
-
 
 def trainer_attendance_get(request, gym_class_id):
     if "user_id" not in request.session:
