@@ -4,7 +4,9 @@
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/MEMBERSHIP.css' %}">
 <div class="hero">
-    <button>Join Now — Free Trial</button>
+    <a href="{% url 'login' %}?tab=register">
+        <button>Join Now — Free Trial</button>
+    </a>
 </div>
 <div class="membership-section">
     <h2>MEMBERSHIP PLANS</h2>

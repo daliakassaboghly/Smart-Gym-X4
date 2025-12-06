@@ -12,6 +12,9 @@ def auth_view(request):
     login_errors = []
     register_errors = []
 
+    if request.GET.get('tab') == 'register':
+        active_tab = 'register'
+
     if request.method == 'POST':
         if request.POST.get('action') == 'login':
             if 'register_errors' not in request.session:
