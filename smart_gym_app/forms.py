@@ -45,7 +45,15 @@ class ContactForm(forms.Form):
     def clean_email(self):
         email = self.cleaned_data.get('email')
         
-        api_key = settings.ABSTRACT_API_KEY
+        if not email or '@' not in email:
+            raise ValidationError('Please enter a valid email address.')
+        
+        api_key = getattr(settings, 'ABSTRACT_API_KEY', None)
+        
+        if not api_key:
+            self.add_warning('email', 'Email validation is temporarily unavailable.')
+            return email
+        
         url = f'https://emailreputation.abstractapi.com/v1/?api_key={api_key}&email={email}'
         
         try:
@@ -54,47 +62,51 @@ class ContactForm(forms.Form):
             if response.status_code == 200:
                 data = response.json()
                 
-                if data.get('email_deliverability', {}).get('status') != 'deliverable':
+                deliverability = data.get('email_deliverability', {})
+                if deliverability.get('status') != 'deliverable':
                     raise ValidationError('This email address is not deliverable.')
                 
-                if not data.get('email_deliverability', {}).get('is_format_valid', False):
+                if not deliverability.get('is_format_valid', False):
                     raise ValidationError('Invalid email format.')
                 
-                if not data.get('email_deliverability', {}).get('is_smtp_valid', False):
+                if not deliverability.get('is_smtp_valid', False):
                     raise ValidationError('Email server is not responding.')
                 
-                if not data.get('email_deliverability', {}).get('is_mx_valid', False):
-                    raise ValidationError('Email domain does not exist.')
-                
-                if data.get('email_quality', {}).get('is_disposable', False):
+                quality = data.get('email_quality', {})
+                if quality.get('is_disposable', False):
                     raise ValidationError('Disposable email addresses are not allowed.')
                 
-                score = data.get('email_quality', {}).get('score', 0)
-                if score < 0.3:
-                    raise ValidationError('Email quality is too low.')
-                
-                risk_status = data.get('email_risk', {}).get('address_risk_status', '')
-                if risk_status == 'high':
+                risk = data.get('email_risk', {})
+                if risk.get('address_risk_status') == 'high':
                     raise ValidationError('This email address has high risk indicators.')
                 
-                breaches_count = data.get('email_breaches', {}).get('total_breaches', 0)
-                if breaches_count > 5:
-                    raise ValidationError(f'This email has been involved in {breaches_count} security breaches.')
-                    
-            else:
-                error_msg = f"API request failed with status {response.status_code}"
-                if response.status_code == 401:
-                    error_msg = "Invalid API key"
-                elif response.status_code == 429:
-                    error_msg = "API rate limit exceeded"
+                self.email_validation_data = {
+                    'is_deliverable': True,
+                    'is_disposable': quality.get('is_disposable', False),
+                    'is_free_email': quality.get('is_free_email', False),
+                    'quality_score': quality.get('score', 0),
+                    'risk_level': risk.get('address_risk_status', 'unknown'),
+                    'breaches_count': data.get('email_breaches', {}).get('total_breaches', 0),
+                    'email_provider': data.get('email_sender', {}).get('email_provider_name', 'Unknown'),
+                }
                 
-                self.add_warning('email', f'Unable to fully verify email: {error_msg}')
+                if quality.get('is_free_email', False):
+                    self.add_warning('email', 'Free email addresses may have lower deliverability rates.')
+                    
+            elif response.status_code == 401:
+                self.add_warning('email', 'Email validation service is currently unavailable.')
+                
+            elif response.status_code == 429:
+                self.add_warning('email', 'Too many validation requests. Please try again later.')
+                
+            else:
+                self.add_warning('email', 'Unable to verify email at this time.')
         
         except requests.exceptions.Timeout:
             self.add_warning('email', 'Email verification timed out. Please try again.')
         
-        except requests.RequestException as e:
-            self.add_warning('email', f'Unable to verify email: {str(e)}')
+        except requests.RequestException:
+            self.add_warning('email', 'Unable to connect to validation service.')
         
         return email
     
