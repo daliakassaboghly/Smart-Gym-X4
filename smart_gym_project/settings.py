@@ -25,6 +25,8 @@ SECRET_KEY = 'django-insecure-f@vpx!-hku@rcb8rt%71!8wrnl!8cld^u&6zj2_5zctq*f8v+9
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
+EMAIL_VALIDATION_API_KEY = 'your_api_key_here' 
+
 ALLOWED_HOSTS = []
 
 

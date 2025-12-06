@@ -143,5 +143,84 @@
     </div>
 </section>
 
+{% endblock %}
 
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const emailInput = document.getElementById('email');
+    const emailFeedback = document.createElement('div');
+    emailFeedback.className = 'form-text';
+    emailInput.parentNode.appendChild(emailFeedback);
+    
+    let emailValidationTimeout;
+    
+    emailInput.addEventListener('input', function() {
+        clearTimeout(emailValidationTimeout);
+        emailFeedback.textContent = 'Checking email...';
+        emailFeedback.className = 'form-text text-info';
+        
+        const email = this.value.trim();
+        
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            emailFeedback.textContent = 'Please enter a valid email address';
+            emailFeedback.className = 'form-text text-danger';
+            return;
+        }
+        
+        emailValidationTimeout = setTimeout(() => {
+            validateEmailWithAPI(email);
+        }, 1000);
+    });
+    
+    function validateEmailWithAPI(email) {
+        fetch('/validate-email/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({ email: email })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.is_valid && data.is_valid_format && data.is_mx_found) {
+                emailFeedback.textContent = '✓ Valid email address';
+                emailFeedback.className = 'form-text text-success';
+                emailInput.classList.remove('is-invalid');
+                emailInput.classList.add('is-valid');
+            } else {
+                emailFeedback.textContent = '✗ Invalid or undeliverable email address';
+                emailFeedback.className = 'form-text text-danger';
+                emailInput.classList.remove('is-valid');
+                emailInput.classList.add('is-invalid');
+            }
+            
+            if (data.is_disposable) {
+                emailFeedback.textContent += ' (Disposable email detected)';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            emailFeedback.textContent = 'Unable to verify email at this time';
+            emailFeedback.className = 'form-text text-warning';
+        });
+    }
+    
+    const contactForm = document.querySelector('form');
+    contactForm.addEventListener('submit', function(event) {
+        const email = emailInput.value.trim();
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        
+        if (!emailRegex.test(email)) {
+            event.preventDefault();
+            emailFeedback.textContent = 'Please enter a valid email address before submitting';
+            emailFeedback.className = 'form-text text-danger';
+            emailInput.focus();
+            return false;
+        }
+    });
+});
+</script>
 {% endblock %}
