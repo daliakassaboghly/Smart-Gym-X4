@@ -1,0 +1,118 @@
+{% load static %}
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/schedule.css' %}">
+<body class="bg-light">
+    <div class="container py-4">
+        <a href="#" class="text-decoration-none mb-3 d-inline-block">
+            <i class="bi bi-arrow-left"></i> Back
+        </a>
+        <h2 class="fw-semibold mb-4">SmartGym Schedule</h2>
+        <div class="card p-3 mb-4 shadow-sm">
+            <h6 class="fw-bold mb-3">Filters</h6>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small">Class Type</label>
+                    <select class="form-select">
+                        <option>All</option>
+                        <option>Yoga</option>
+                        <option>CrossFit</option>
+                        <option>Swimming</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small">Trainer</label>
+                    <select class="form-select">
+                        <option>All</option>
+                        <option>Nour</option>
+                        <option>Firas</option>
+                        <option>Mohammed</option>
+                    </select>
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="spots">
+                        <label class="form-check-label small" for="spots">
+                            Show only with spots
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-4">
+                <label class="form-label small">Weekly View Tabs:</label>
+                <div class="btn-group">
+                    <button class="btn btn-outline-dark btn-sm">Mon</button>
+                    <button class="btn btn-outline-dark btn-sm">Tue</button>
+                    <button class="btn btn-outline-dark btn-sm">Wed</button>
+                    <button class="btn btn-outline-dark btn-sm">Thu</button>
+                    <button class="btn btn-outline-dark btn-sm">Fri</button>
+                    <button class="btn btn-outline-dark btn-sm">Sat</button>
+                    <button class="btn btn-dark btn-sm">Sun</button>
+                </div>
+                <span class="ms-3 small">– Today</span>
+            </div>
+        </div>
+        <h5 class="fw-bold mb-3">Monday</h5>
+
+        {% for cls in monday_classes %}
+        <div class="class-card shadow-sm p-3 mb-3 bg-white d-flex justify-content-between align-items-center">
+            <div>
+                <p class="time mb-1">{{ cls.time }}</p>
+                <p class="class-name mb-0">{{ cls.name }}</p>
+                <p class="trainer mb-0 text-muted small">{{ cls.trainer }}</p>
+            </div>
+            <div class="text-end">
+                {% if cls.full %}
+                    <span class="text-danger fw-bold me-3">FULL</span>
+                    <button class="btn btn-outline-secondary btn-sm">Waitlist</button>
+                {% else %}
+                    <span class="text-muted small me-3">{{ cls.spots }}</span>
+                    <button class="btn btn-primary btn-sm">Book</button>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+        <h5 class="fw-bold mt-5 mb-3">Tuesday</h5>
+        {% for cls in tuesday_classes %}
+        <div class="class-card shadow-sm p-3 mb-3 bg-white d-flex justify-content-between align-items-center">
+            <div>
+                <p class="time mb-1">{{ cls.time }}</p>
+                <p class="class-name mb-0">{{ cls.name }}</p>
+                <p class="trainer mb-0 text-muted small">{{ cls.trainer }}</p>
+            </div>
+            <div class="text-end">
+                <span class="text-muted small me-3">{{ cls.spots }}</span>
+                <button class="btn btn-primary btn-sm">Book</button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+<style>
+    body {
+    font-family: "Inter", sans-serif;
+}
+.time {
+    font-weight: 600;
+    color: #333;
+}
+.class-name {
+    font-size: 1rem;
+    font-weight: 500;
+}
+.class-card {
+    border-radius: 12px;
+}
+.btn-primary {
+    border-radius: 8px;
+    padding: 5px 18px;
+}
+.btn-outline-secondary {
+    border-radius: 8px;
+    padding: 5px 18px;
+}
+.card {
+    border-radius: 16px;
+}
+</style>

@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.hashers import make_password, check_password
 from datetime import datetime, timedelta, date, time
+from django.utils import timezone
 from decimal import Decimal
 from django.db.models import Case, When, IntegerField
 import re
@@ -211,6 +212,7 @@ class User(models.Model):
     password_hash = models.CharField(max_length=255)
     role = models.CharField(max_length=100, default="member")
     phone = models.CharField(max_length=20)
+    avatar = models.ImageField(upload_to='avatars/', null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -266,18 +268,18 @@ class GymClass(models.Model):
 class ClassBooking(models.Model):
     user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
     gym_class = models.ForeignKey(GymClass, on_delete=models.DO_NOTHING)
-    booking_time = models.DateTimeField()
-    status = models.CharField(max_length=45)
+    booking_time = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=45, default="booked")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     objects = ClassBookingManager()
 
 
 class Attendance(models.Model):
-    user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
-    gym_class = models.ForeignKey(GymClass, on_delete=models.DO_NOTHING)
-    attendance_time = models.DateTimeField()
-    status = models.CharField(max_length=45)
+    user = models.ForeignKey(User, on_delete=models.DO_NOTHING, default=1)
+    gym_class = models.ForeignKey(GymClass, on_delete=models.DO_NOTHING, default=1)
+    attendance_time = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=45, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     objects = AttendanceManager()

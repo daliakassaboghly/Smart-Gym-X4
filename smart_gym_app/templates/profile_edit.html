@@ -1,0 +1,73 @@
+{% extends 'layout.html' %}
+{% load static %}
+{% block title %}Edit Profile{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/home_info.css' %}">
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0 feature-card">
+                <div class="card-header text-white text-center py-4" style="background-color: #06b6d4;">
+                    <h2 class="mb-0">Edit Profile</h2>
+                </div>
+                <div class="card-body p-5">
+                    {% if messages %}
+                    {% for message in messages %}
+                    <div class="alert alert-success alert-dismissible fade show">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                    {% endfor %}
+                    {% endif %}
+
+                    <form method="POST" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <h5 class="mb-4">Personal Information</h5>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label>Full Name</label>
+                                {{ profile_form.full_name }}
+                            </div>
+                            <div class="col-md-6">
+                                <label>Phone</label>
+                                {{ profile_form.phone }}
+                            </div>
+                            <div class="col-12">
+                                <label>Profile Picture</label>
+                                {{ profile_form.avatar }}
+                                {% if user.avatar %}
+                                <div class="mt-2">
+                                    <img src="{{ user.avatar.url }}" width="100" class="rounded-circle">
+                                    <small class="text-muted d-block">Current photo</small>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        {% if coach_form %}
+                        <hr class="my-4">
+                        <h5 class="mb-4">Coach Information</h5>
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label>Specialization</label>
+                                {{ coach_form.specialization }}
+                            </div>
+                            <div class="col-12">
+                                <label>Bio</label>
+                                {{ coach_form.bio }}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <div class="text-center mt-4">
+                            <button type="submit" class="btn btn-cyan px-5 me-3 text-white ">Save Changes</button>
+                            <a href="{% url 'profile' %}" class="btn btn-secondary px-5">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
