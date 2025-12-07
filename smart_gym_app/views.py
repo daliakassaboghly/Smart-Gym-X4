@@ -481,3 +481,6 @@ def validate_email_api(request):
             return JsonResponse({'error': str(e)}, status=400)
     
     return JsonResponse({'error': 'Invalid request method'}, status=405)
+
+def dashboard_page(request):
+    return render(request, "admin_dashboard.html")
