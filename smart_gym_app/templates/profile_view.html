@@ -3,36 +3,40 @@
 {% block title %}My Profile{% endblock %}
 
 {% block content %}
+<link rel="stylesheet" href="{% static 'css/home_info.css' %}">
 <div class="container py-5">
     <div class="row justify-content-center">
         <div class="col-lg-8">
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-primary text-white text-center py-4">
+            <div class="card shadow-sm border-0 feature-card">
+                <div class="card-header text-white text-center py-4" style="background-color: #06b6d4;">
                     <h2 class="mb-0">My Profile</h2>
                 </div>
                 <div class="card-body p-5 text-center">
                     {% if user.avatar %}
-                        <img src="{{ user.avatar.url }}" class="rounded-circle mb-4" width="150" height="150" alt="Avatar">
+                    <img src="{{ user.avatar.url }}" class="rounded-circle mb-4" width="150" height="150" alt="Avatar">
                     {% else %}
-                        <img src="{% static 'img/default-avatar.png' %}" class="rounded-circle mb-4" width="150" height="150">
+                    <img src="{% static 'img/default-avatar.png' %}" class="rounded-circle mb-4" width="150"
+                        height="150">
                     {% endif %}
 
                     <h3 class="mb-2">{{ user.full_name }}</h3>
                     <p class="text-muted mb-1">{{ user.email }}</p>
                     <p class="text-muted mb-3">{{ user.role|title }}</p>
                     {% if user.phone %}
-                        <p class="mb-3"><strong>Phone:</strong> {{ user.phone }}</p>
+                    <p class="mb-3"><strong>Phone:</strong> {{ user.phone }}</p>
                     {% endif %}
 
                     {% if trainer %}
-                        <hr class="my-4">
-                        <h4>Coach Information</h4>
-                        <p><strong>Specialization:</strong> {{ trainer.specialization|default:"Not set" }}</p>
-                        <p><strong>Bio:</strong><br>{{ trainer.bio|default:"No bio added yet."|linebreaks }}</p>
+                    <hr class="my-4">
+                    <h4>Coach Information</h4>
+                    <p><strong>Specialization:</strong> {{ trainer.specialization|default:"Not set" }}</p>
+                    <p><strong>Bio:</strong><br>{{ trainer.bio|default:"No bio added yet."|linebreaks }}</p>
                     {% endif %}
 
                     <div class="mt-4">
-                        <a href="{% url 'profile_edit' %}" class="btn btn-primary px-5">Edit Profile</a>
+                        <a href="{% url 'profile_edit' %}" class="btn btn-cyan btn-lg px-4 shadow-lg text-white">
+                            Edit Profile
+                        </a>
                     </div>
                 </div>
             </div>
