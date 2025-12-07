@@ -3,6 +3,7 @@ from django.http import JsonResponse
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from datetime import datetime, timedelta, date, time
+from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.core.mail import send_mail, BadHeaderError
 from .forms import CoachProfileForm, ContactForm, ProfileUpdateForm
@@ -16,47 +17,27 @@ def index(request):
     return render(request, 'home_info.html')
 
 def auth_view(request):
-    active_tab = 'login'
-    login_errors = []
-    register_errors = []
+    login_errors = request.session.pop('login_errors', [])
+    register_errors = request.session.pop('register_errors', [])
 
+    active_tab = 'login'
     if request.GET.get('tab') == 'register':
         active_tab = 'register'
 
-    if request.method == 'POST':
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         if request.POST.get('action') == 'login':
-            if 'register_errors' not in request.session:
-                request.session['register_errors'] = []
-            
-            if 'register_errors' in request.session:
-                del request.session['register_errors']
-            
-            email = request.POST.get('email')
-            password = request.POST.get('password')
-            user = models.authenticate_user(email, password)
-
+            user = models.authenticate_user(request.POST['email'], request.POST['password'])
             if user:
                 request.session['user_id'] = user.id
                 request.session['role'] = user.role
-
-                if user.role == 'admin':
-                    return redirect('admin_dashboard')
-                elif user.role == 'coach':
-                    return redirect('home')
-                else:
-                    return redirect('home')
-            else:
-                login_errors.append('Invalid email or password.')
+                return JsonResponse({
+                    'success': True,
+                    'message': 'Login successful!',
+                    'user': {'full_name': user.full_name}
+                })
+            return JsonResponse({'success': False, 'message': 'Invalid email or password'})
 
         elif request.POST.get('action') == 'register':
-            active_tab = 'register'
-            
-            if 'login_errors' not in request.session:
-                request.session['login_errors'] = []
-            
-            if 'login_errors' in request.session:
-                del request.session['login_errors']
-
             postData = {
                 'full_name': request.POST.get('full_name'),
                 'email': request.POST.get('email'),
@@ -64,19 +45,48 @@ def auth_view(request):
                 'confirm_pw': request.POST.get('confirm_password'),
                 'role': request.POST.get('role')
             }
-
             errors = models.register_validator(postData)
-
             if errors:
-                register_errors = list(errors.values())
+                return JsonResponse({'success': False, 'errors': list(errors.values())})
+            
+            user = models.create_user(postData)
+            request.session['user_id'] = user.id
+            request.session['role'] = user.role
+            return JsonResponse({
+                'success': True,
+                'message': 'Account created successfully!',
+                'user': {'full_name': user.full_name}
+            })
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        if action == 'login':
+            user = models.authenticate_user(request.POST['email'], request.POST['password'])
+            if user:
+                request.session['user_id'] = user.id
+                request.session['role'] = user.role
+                return redirect('home')
+            else:
+                request.session['login_errors'] = ['Invalid email or password.']
+                return redirect('login')
+
+        elif action == 'register':
+            postData = {
+                'full_name': request.POST.get('full_name'),
+                'email': request.POST.get('email'),
+                'password': request.POST.get('password'),
+                'confirm_pw': request.POST.get('confirm_password'),
+                'role': request.POST.get('role')
+            }
+            errors = models.register_validator(postData)
+            if errors:
+                request.session['register_errors'] = list(errors.values())
+                return redirect(reverse('login') + '?tab=register')
             else:
                 user = models.create_user(postData)
                 request.session['user_id'] = user.id
                 request.session['role'] = user.role
-
-                if user.role == 'coach':
-                    return redirect('home')
-
                 return redirect('home')
 
     return render(request, 'auth/login.html', {
@@ -526,7 +536,6 @@ def profile_edit_view(request):
             profile_form.save()
             if coach_form:
                 coach_form.save()
-            messages.success(request, 'Profile updated successfully!')
             return redirect('profile')
     else:
         profile_form = ProfileUpdateForm(instance=user)
