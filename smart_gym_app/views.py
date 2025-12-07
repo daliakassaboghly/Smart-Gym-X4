@@ -15,7 +15,70 @@ from . import models
 def index(request):
     return render(request, 'home_info.html')
 
+def auth_view(request):
+    active_tab = 'login'
+    
+    if request.GET.get('tab') == 'register':
+        active_tab = 'register'
 
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        if request.POST.get('action') == 'login':
+            user = models.authenticate_user(request.POST['email'], request.POST['password'])
+            if user:
+                request.session['user_id'] = user.id
+                request.session['role'] = user.role
+                return JsonResponse({
+                    'success': True,
+                    'message': 'Login successful!',
+                    'user': {'full_name': user.full_name}
+                })
+            return JsonResponse({'success': False, 'message': 'Invalid email or password'})
+
+        elif request.POST.get('action') == 'register':
+            postData = {
+                'full_name': request.POST.get('full_name'),
+                'email': request.POST.get('email'),
+                'password': request.POST.get('password'),
+                'confirm_pw': request.POST.get('confirm_password'),
+                'role': request.POST.get('role', 'client')
+            }
+            errors = models.register_validator(postData)
+            if errors:
+                return JsonResponse({'success': False, 'errors': list(errors.values())})
+            user = models.create_user(postData)
+            request.session['user_id'] = user.id
+            request.session['role'] = user.role
+            return JsonResponse({
+                'success': True,
+                'message': 'Account created successfully!',
+                'user': {'full_name': user.full_name}
+            })
+
+    if request.method == 'POST':
+        if request.POST.get('action') == 'login':
+            user = models.authenticate_user(request.POST['email'], request.POST['password'])
+            if user:
+                request.session['user_id'] = user.id
+                request.session['role'] = user.role
+                messages.success(request, 'Login successful!')
+                return redirect('home')
+            messages.error(request, 'Invalid email or password')
+
+        elif request.POST.get('action') == 'register':
+            active_tab = 'register'
+            postData = {k: request.POST[k] for k in ['full_name','email','password','confirm_password','role']}
+            errors = models.register_validator(postData)
+            if errors:
+                for msg in errors.values():
+                    messages.error(request, msg)
+            else:
+                user = models.create_user(postData)
+                request.session['user_id'] = user.id
+                request.session['role'] = user.role
+                messages.success(request, 'Account created successfully!')
+                return redirect('home')
+
+    return render(request, 'auth/login.html', {'active_tab': active_tab})
 
 def logout_view(request):
     request.session.flush()
