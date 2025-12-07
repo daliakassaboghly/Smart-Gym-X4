@@ -501,3 +501,46 @@ def profile_view(request):
         'trainer': trainer,
     }
     return render(request, 'profile_view.html', context)
+
+
+def profile_edit_view(request):
+    if 'user_id' not in request.session:
+        return redirect('login')
+
+    try:
+        user = models.User.objects.get(id=request.session['user_id'])
+    except models.User.DoesNotExist:
+        return redirect('login')
+
+    if request.method == 'POST':
+        profile_form = ProfileUpdateForm(request.POST, request.FILES, instance=user)
+        coach_form = None
+        if user.role == 'coach':
+            try:
+                trainer = models.Trainer.objects.get(user=user)
+                coach_form = CoachProfileForm(request.POST, instance=trainer)
+            except models.Trainer.DoesNotExist:
+                coach_form = CoachProfileForm(request.POST)
+
+        if profile_form.is_valid() and (coach_form is None or coach_form.is_valid()):
+            profile_form.save()
+            if coach_form:
+                coach_form.save()
+            messages.success(request, 'Profile updated successfully!')
+            return redirect('profile')
+    else:
+        profile_form = ProfileUpdateForm(instance=user)
+        coach_form = None
+        if user.role == 'coach':
+            try:
+                trainer = models.Trainer.objects.get(user=user)
+                coach_form = CoachProfileForm(instance=trainer)
+            except models.Trainer.DoesNotExist:
+                coach_form = CoachProfileForm()
+
+    context = {
+        'user': user,
+        'profile_form': profile_form,
+        'coach_form': coach_form,
+    }
+    return render(request, 'profile_edit.html', context)
