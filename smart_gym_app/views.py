@@ -15,75 +15,7 @@ from . import models
 def index(request):
     return render(request, 'home_info.html')
 
-def auth_view(request):
-    active_tab = 'login'
-    login_errors = []
-    register_errors = []
 
-    if request.GET.get('tab') == 'register':
-        active_tab = 'register'
-
-    if request.method == 'POST':
-        if request.POST.get('action') == 'login':
-            if 'register_errors' not in request.session:
-                request.session['register_errors'] = []
-            
-            if 'register_errors' in request.session:
-                del request.session['register_errors']
-            
-            email = request.POST.get('email')
-            password = request.POST.get('password')
-            user = models.authenticate_user(email, password)
-
-            if user:
-                request.session['user_id'] = user.id
-                request.session['role'] = user.role
-
-                if user.role == 'admin':
-                    return redirect('admin_dashboard')
-                elif user.role == 'coach':
-                    return redirect('home')
-                else:
-                    return redirect('home')
-            else:
-                login_errors.append('Invalid email or password.')
-
-        elif request.POST.get('action') == 'register':
-            active_tab = 'register'
-            
-            if 'login_errors' not in request.session:
-                request.session['login_errors'] = []
-            
-            if 'login_errors' in request.session:
-                del request.session['login_errors']
-
-            postData = {
-                'full_name': request.POST.get('full_name'),
-                'email': request.POST.get('email'),
-                'password': request.POST.get('password'),
-                'confirm_pw': request.POST.get('confirm_password'),
-                'role': request.POST.get('role')
-            }
-
-            errors = models.register_validator(postData)
-
-            if errors:
-                register_errors = list(errors.values())
-            else:
-                user = models.create_user(postData)
-                request.session['user_id'] = user.id
-                request.session['role'] = user.role
-
-                if user.role == 'coach':
-                    return redirect('home')
-
-                return redirect('home')
-
-    return render(request, 'auth/login.html', {
-        'active_tab': active_tab,
-        'login_errors': login_errors,
-        'register_errors': register_errors,
-    })
 
 def logout_view(request):
     request.session.flush()
