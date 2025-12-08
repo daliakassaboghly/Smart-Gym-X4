@@ -20,6 +20,8 @@ urlpatterns = [
     path("trainer/classes/<int:gym_class_id>/attendance/", views.trainer_attendance_get, name="trainer_attendance_get"),
     path("trainer/classes/attendance/submit/", views.trainer_attendance_post, name="trainer_attendance_post"),
     path('about/', views.about_page),
+     path('profile/', views.profile_view, name='profile'),
+    path('profile/edit/', views.profile_edit_view, name='profile_edit'),
     path('contact/', views.contact_page, name='contact'),
     path('dashboard/', views.dashboard_page),
 ]
