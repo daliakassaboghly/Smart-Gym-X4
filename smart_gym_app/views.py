@@ -104,7 +104,7 @@ def membership_plans_view(request):
         "current_user": current_user,
         "today_classes": today_classes,
     }
-    return render(request, "MEMBERSHIP.html", context)
+    return render(request, "membership.html", context)
 
 
 def membership_confirmation_get(request, plan_id):

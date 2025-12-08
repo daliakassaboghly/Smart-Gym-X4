@@ -4,59 +4,73 @@
 {% block content %}
 <link rel="stylesheet" href="{% static 'css/membership.css' %}">
 <div class="hero">
-    <a href="{% url 'login' %}?tab=register">
-        <button>Join Now — Free Trial</button>
-    </a>
+    <img src="{% static 'img/smart-gym-background.png' %}" alt="Gym Background" class="hero-bg">
+    <div class="hero-content">
+        <h1>Welcome to SmartGym X4</h1>
+        <p class="lead mb-4">Choose your perfect plan and start your fitness journey today</p>
+        <a href="{% url 'login' %}?tab=register">
+            <button class="hero-btn">Join Now — Free Trial</button>
+        </a>
+    </div>
 </div>
 <div class="membership-section">
     <h2>Membership Plans</h2>
-
     <div class="slider-container">
-        <button class="arrow left-arrow" onclick="scrollSlider(-1)">‹</button>
-
         <div class="slider" id="plansSlider">
-            {%for plan in plans%}
+            {% for plan in plans %}
             <div class="plan-box">
-                <h3>{{plan.name}}</h3>
-                <p>${{plan.price}}</p>
-                <small>{{plan.description|truncatewords:4}}</small><br>
-                <button>Join</button>
+                <h3>{{ plan.name }}</h3>
+                <p class="price">${{ plan.price }}</p>
+                <p class="description">{{ plan.description|truncatewords:8 }}</p>
+
+                <a href="{% if user.is_authenticated or 'user_id' in request.session %}
+                {% url 'membership_confirm_get' plan.id %}
+             {% else %}
+                {% url 'login' %}?tab=register
+             {% endif %}" class="join-link">
+                    <button class="join-btn">Join Now</button>
+                </a>
             </div>
             {% endfor %}
         </div>
-
-        <button class="arrow right-arrow" onclick="scrollSlider(1)">›</button>
     </div>
 </div>
 <div class="classes-section">
     <h2>TODAY'S CLASSES</h2>
     {% if today_classes %}
-        <p>
-            {% for c in today_classes|slice:":3" %}
-                {{ c.start_time|date:"g:i A" }} → {{ c.name }}{% if not forloop.last %} | {% endif %}
-            {% endfor %}
-        </p>
+    <p class="today-schedule">
+        {% for c in today_classes|slice:":3" %}
+        {{ c.start_time|date:"g:i A" }} → {{ c.name }}{% if not forloop.last %} | {% endif %}
+        {% endfor %}
+    </p>
     {% else %}
-        <p>No classes scheduled for today</p>
+    <p>No classes scheduled for today</p>
     {% endif %}
 
     <div class="class-btns">
-        <button>View Full Schedule</button>
-        <button>Meet Our Trainers</button>
+        {% if user.is_authenticated or 'user_id' in request.session %}
+        <a href="{% url 'classes_list' %}">
+            <button>View Full Schedule</button>
+        </a>
+        {% else %}
+        <a href="{% url 'login' %}?tab=register">
+            <button>View Full Schedule</button>
+        </a>
+        {% endif %}
+
+        {% if user.is_authenticated or 'user_id' in request.session %}
+        <a href="{% if user.is_authenticated or 'user_id' in request.session %}
+            /trainers/
+         {% else %}
+            {% url 'login' %}?tab=register
+         {% endif %}" class="btn-link">
+            <button>Meet Our Trainers</button>
+        </a>
+        {% else %}
+        <a href="{% url 'login' %}?tab=register">
+            <button>Meet Our Trainers</button>
+        </a>
+        {% endif %}
     </div>
 </div>
-
-<script>
-function scrollSlider(direction) {
-    const slider = document.getElementById("plansSlider");
-    const card = slider.querySelector(".plan-box");
-    if (!card) return;
-    const cardWidth = card.offsetWidth;
-    slider.scrollBy({
-        left: direction * cardWidth,
-        behavior: "smooth"
-    });
-}
-</script>
-
 {% endblock %}
