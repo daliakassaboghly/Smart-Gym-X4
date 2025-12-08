@@ -238,33 +238,42 @@ def cancel_membership_post(request):
     return redirect("membership_plans")
 
 
-def trainer_classes_calendar_view(request):
-    if "user_id" not in request.session:
-        return redirect("login")
-    current_user = models.get_current_user(request.session["user_id"])
+def coach_schedule_view(request):
+    if 'user_id' not in request.session:
+        return redirect('login')
+
+    current_user = models.get_current_user(request.session['user_id'])
+    
     try:
         trainer = models.get_trainer_for_user(current_user)
     except models.Trainer.DoesNotExist:
-        messages.error(request, "Trainer not found.")
-        return redirect("membership_plans")
-    start_date_str = request.GET.get("start_date")
+        messages.error(request, "You are not registered as a trainer.")
+        return redirect('home')
+    start_date_str = request.GET.get("week")
     if start_date_str:
         try:
             start_date = datetime.fromisoformat(start_date_str).date()
-        except ValueError:
+        except:
             start_date = date.today()
     else:
         start_date = date.today()
-    start = datetime.combine(start_date, time.min)
-    end = start + timedelta(days=7)
-    classes = models.get_trainer_classes_for_range(trainer, start, end)
+
+    start_date = start_date - timedelta(days=start_date.weekday())
+    end_date = start_date + timedelta(days=6)
+
+    classes = models.get_trainer_classes_for_range(trainer, 
+        datetime.combine(start_date, time.min),
+        datetime.combine(end_date, time.max)
+    )
+
     context = {
-        "trainer": trainer,
-        "classes": classes,
-        "start_date": start_date,
-        "end_date": end.date(),
+        'trainer': trainer,
+        'classes': classes,
+        'week_start': start_date,
+        'week_end': end_date,
+        'today': date.today(),
     }
-    return render(request, "trainer_classes_calendar.html", context)
+    return render(request, 'trainer_schedule.html', context)
 
 
 def trainer_create_class_post(request):
@@ -309,6 +318,7 @@ def classes_list_view(request):
     context = {
         'classes_by_day': ordered_classes,
         'current_user': current_user,
+        'week_days': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
     }
     return render(request, 'schedule.html', context)
 

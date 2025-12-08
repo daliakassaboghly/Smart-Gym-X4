@@ -52,10 +52,10 @@
             <div class="mt-4">
                 <label class="form-label fw-semibold">Week View:</label>
                 <div class="btn-group d-flex flex-wrap gap-2" role="group">
-                    {% for day in "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday"|split:"," %}
-                        <button type="button" class="btn btn-outline-primary {% if forloop.first %}active{% endif %}">
-                            {{ day|slice:":3" }}
-                        </button>
+                    {% for day in week_days %}
+                    <button type="button" class="btn btn-outline-primary {% if forloop.first %}active{% endif %}">
+                        {{ day|slice:":3" }}
+                    </button>
                     {% endfor %}
                 </div>
                 <span class="ms-3 text-muted small">
@@ -73,58 +73,58 @@
         </h4>
 
         {% if day_classes %}
-            <div class="row g-4">
-                {% for cls in day_classes %}
-                <div class="col-lg-6 col-xxl-4">
-                    <div class="class-card h-100 p-4 rounded-4 shadow-sm border-0 
+        <div class="row g-4">
+            {% for cls in day_classes %}
+            <div class="col-lg-6 col-xxl-4">
+                <div class="class-card h-100 p-4 rounded-4 shadow-sm border-0 
                         {% if cls.is_full %}bg-light text-muted{% else %}bg-white{% endif %}">
-                        <div class="d-flex justify-content-between align-items-start mb-3">
-                            <div>
-                                <h5 class="fw-bold text-primary mb-1">{{ cls.name }}</h5>
-                                <p class="mb-1">
-                                    <i class="bi bi-clock me-2"></i>
-                                    <strong>{{ cls.start_time|date:"g:i A" }}</strong> - {{ cls.end_time|date:"g:i A" }}
-                                </p>
-                                <p class="mb-0 text-muted">
-                                    <i class="bi bi-person me-2"></i>{{ cls.trainer }}
-                                </p>
-                            </div>
-                            <span class="badge bg-info fs-6 px-3 py-2">{{ cls.class_type|title }}</span>
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div>
+                            <h5 class="fw-bold text-primary mb-1">{{ cls.name }}</h5>
+                            <p class="mb-1">
+                                <i class="bi bi-clock me-2"></i>
+                                <strong>{{ cls.start_time|date:"g:i A" }}</strong> - {{ cls.end_time|date:"g:i A" }}
+                            </p>
+                            <p class="mb-0 text-muted">
+                                <i class="bi bi-person me-2"></i>{{ cls.trainer }}
+                            </p>
+                        </div>
+                        <span class="badge bg-info fs-6 px-3 py-2">{{ cls.class_type|title }}</span>
+                    </div>
+
+                    <div class="mt-4 d-flex justify-content-between align-items-center">
+                        <div>
+                            {% if cls.is_full %}
+                            <span class="text-danger fw-bold">
+                                <i class="bi bi-exclamation-triangle"></i> FULL
+                            </span>
+                            {% else %}
+                            <span class="text-success fw-bold">
+                                <i class="bi bi-check-circle"></i> {{ cls.available_spots }} spots left
+                            </span>
+                            {% endif %}
                         </div>
 
-                        <div class="mt-4 d-flex justify-content-between align-items-center">
-                            <div>
-                                {% if cls.is_full %}
-                                    <span class="text-danger fw-bold">
-                                        <i class="bi bi-exclamation-triangle"></i> FULL
-                                    </span>
-                                {% else %}
-                                    <span class="text-success fw-bold">
-                                        <i class="bi bi-check-circle"></i> {{ cls.available_spots }} spots left
-                                    </span>
-                                {% endif %}
-                            </div>
-
-                            <div>
-                                {% if cls.is_full %}
-                                    <button class="btn btn-outline-secondary btn-sm" disabled>Full</button>
-                                    <button class="btn btn-warning btn-sm ms-2">Join Waitlist</button>
-                                {% else %}
-                                    <button class="btn btn-primary btn-lg px-4 shadow-sm">
-                                        Book Now
-                                    </button>
-                                {% endif %}
-                            </div>
+                        <div>
+                            {% if cls.is_full %}
+                            <button class="btn btn-outline-secondary btn-sm" disabled>Full</button>
+                            <button class="btn btn-warning btn-sm ms-2">Join Waitlist</button>
+                            {% else %}
+                            <button class="btn btn-primary btn-lg px-4 shadow-sm">
+                                Book Now
+                            </button>
+                            {% endif %}
                         </div>
                     </div>
                 </div>
-                {% endfor %}
             </div>
+            {% endfor %}
+        </div>
         {% else %}
-            <div class="text-center py-5 text-muted">
-                <i class="bi bi-emoji-neutral display-1"></i>
-                <p class="mt-3">No classes scheduled for {{ day_name }}</p>
-            </div>
+        <div class="text-center py-5 text-muted">
+            <i class="bi bi-emoji-neutral display-1"></i>
+            <p class="mt-3">No classes scheduled for {{ day_name }}</p>
+        </div>
         {% endif %}
     </div>
     {% endfor %}
