@@ -7,7 +7,6 @@ from django.views.decorators.csrf import csrf_exempt
 from django.core.mail import send_mail, BadHeaderError
 from .forms import CoachProfileForm, ContactForm, ProfileUpdateForm
 from .utils.email_validator import EmailValidator
-from collections import defaultdict
 import requests
 from smart_gym_project import settings
 from . import models
@@ -238,42 +237,33 @@ def cancel_membership_post(request):
     return redirect("membership_plans")
 
 
-def coach_schedule_view(request):
-    if 'user_id' not in request.session:
-        return redirect('login')
-
-    current_user = models.get_current_user(request.session['user_id'])
-    
+def trainer_classes_calendar_view(request):
+    if "user_id" not in request.session:
+        return redirect("login")
+    current_user = models.get_current_user(request.session["user_id"])
     try:
         trainer = models.get_trainer_for_user(current_user)
     except models.Trainer.DoesNotExist:
-        messages.error(request, "You are not registered as a trainer.")
-        return redirect('home')
-    start_date_str = request.GET.get("week")
+        messages.error(request, "Trainer not found.")
+        return redirect("membership_plans")
+    start_date_str = request.GET.get("start_date")
     if start_date_str:
         try:
             start_date = datetime.fromisoformat(start_date_str).date()
-        except:
+        except ValueError:
             start_date = date.today()
     else:
         start_date = date.today()
-
-    start_date = start_date - timedelta(days=start_date.weekday())
-    end_date = start_date + timedelta(days=6)
-
-    classes = models.get_trainer_classes_for_range(trainer, 
-        datetime.combine(start_date, time.min),
-        datetime.combine(end_date, time.max)
-    )
-
+    start = datetime.combine(start_date, time.min)
+    end = start + timedelta(days=7)
+    classes = models.get_trainer_classes_for_range(trainer, start, end)
     context = {
-        'trainer': trainer,
-        'classes': classes,
-        'week_start': start_date,
-        'week_end': end_date,
-        'today': date.today(),
+        "trainer": trainer,
+        "classes": classes,
+        "start_date": start_date,
+        "end_date": end.date(),
     }
-    return render(request, 'trainer_schedule.html', context)
+    return render(request, "trainer_classes_calendar.html", context)
 
 
 def trainer_create_class_post(request):
@@ -298,29 +288,15 @@ def trainer_create_class_post(request):
 
 
 def classes_list_view(request):
-    if 'user_id' not in request.session:
-        return redirect('login')
-
-    current_user = models.get_current_user(request.session['user_id'])
+    current_user = None
+    if "user_id" in request.session:
+        current_user = models.get_current_user(request.session["user_id"])
     classes = models.get_upcoming_classes()
-    classes_by_day = defaultdict(list)
-    day_names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-    
-    for cls in classes:
-        day_name = cls.start_time.strftime('%A')
-        classes_by_day[day_name].append(cls)
-    
-    ordered_classes = {}
-    for day in day_names:
-        if day in classes_by_day:
-            ordered_classes[day] = classes_by_day[day]
-
     context = {
-        'classes_by_day': ordered_classes,
-        'current_user': current_user,
-        'week_days': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+        "classes": classes,
+        "current_user": current_user,
     }
-    return render(request, 'schedule.html', context)
+    return render(request, "classes_list.html", context)
 
 
 def class_booking_post(request):

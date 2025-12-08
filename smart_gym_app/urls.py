@@ -12,10 +12,10 @@ urlpatterns = [
     path("membership/edit/submit/",views.edit_membership_post,name="edit_membership_post"),
     path("membership/cancel/",views.cancel_membership_post,name="cancel_membership_post"),
 
-    path("schedule/",views.classes_list_view,name="classes_list"),
+    path("classes/",views.classes_list_view,name="classes_list"),
     path("classes/book/",views.class_booking_post,name="class_booking_post"),
 
-    path('trainer/schedule/', views.coach_schedule_view, name='coach_schedule'),
+    path("trainer/classes/calendar/",views.trainer_classes_calendar_view,name="trainer_classes_calendar"),
     path("trainer/classes/create/",views.trainer_create_class_post,name="trainer_create_class_post"),
     path("trainer/classes/<int:gym_class_id>/attendance/", views.trainer_attendance_get, name="trainer_attendance_get"),
     path("trainer/classes/attendance/submit/", views.trainer_attendance_post, name="trainer_attendance_post"),
