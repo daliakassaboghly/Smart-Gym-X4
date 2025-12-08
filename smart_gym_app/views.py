@@ -7,6 +7,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.core.mail import send_mail, BadHeaderError
 from .forms import CoachProfileForm, ContactForm, ProfileUpdateForm
 from .utils.email_validator import EmailValidator
+from collections import defaultdict
 import requests
 from smart_gym_project import settings
 from . import models
@@ -288,15 +289,28 @@ def trainer_create_class_post(request):
 
 
 def classes_list_view(request):
-    current_user = None
-    if "user_id" in request.session:
-        current_user = models.get_current_user(request.session["user_id"])
+    if 'user_id' not in request.session:
+        return redirect('login')
+
+    current_user = models.get_current_user(request.session['user_id'])
     classes = models.get_upcoming_classes()
+    classes_by_day = defaultdict(list)
+    day_names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+    
+    for cls in classes:
+        day_name = cls.start_time.strftime('%A')
+        classes_by_day[day_name].append(cls)
+    
+    ordered_classes = {}
+    for day in day_names:
+        if day in classes_by_day:
+            ordered_classes[day] = classes_by_day[day]
+
     context = {
-        "classes": classes,
-        "current_user": current_user,
+        'classes_by_day': ordered_classes,
+        'current_user': current_user,
     }
-    return render(request, "classes_list.html", context)
+    return render(request, 'schedule.html', context)
 
 
 def class_booking_post(request):
