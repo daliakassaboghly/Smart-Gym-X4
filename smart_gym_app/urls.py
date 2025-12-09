@@ -35,7 +35,4 @@ urlpatterns = [
     path("admin_dashboard/", views.admin_dashboard_view, name="admin_dashboard"),
     path('admin_coaches/save/', views.admin_coach_save_post, name='admin_coach_save'),
     path("admin_clients/save/", views.admin_client_save, name="admin_client_save"),
-    path('class/<int:gym_class_id>/review/', views.review_class_view, name='review_class'),
-
-
 ]

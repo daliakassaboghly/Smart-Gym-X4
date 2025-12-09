@@ -44,7 +44,7 @@
             </div>
         </div>
         <div class="col-lg-6">
-                <img src="{% static 'img/about-us-img.png' %}" class="img-fluid rounded-4 shadow-lg" alt="Athlete Training">
+            <img src="{% static 'img/about-us-img.png' %}" class="img-fluid rounded-4 shadow-lg" alt="Athlete Training">
         </div>
     </div>
 </section>
@@ -91,8 +91,17 @@
             <p class="lead mb-4">Whether you are a client looking to get fit, or a coach looking to grow your business.
             </p>
             <div class="d-flex justify-content-center gap-3">
-                <button class="btn btn-light fw-bold px-4">Find a Trainer</button>
-                <button class="btn btn-outline-light fw-bold px-4">Become a Partner</button>
+                {% if user.is_authenticated or 'user_id' in request.session %}
+                <a href="/trainers/" class="btn btn-light fw-bold px-4">Find a Trainer</a>
+                {% else %}
+                <a href="{% url 'login' %}?tab=register" class="btn btn-light fw-bold px-4">Find a Trainer</a>
+                {% endif %}
+
+                {% if user.is_authenticated or 'user_id' in request.session %}
+                <a href="{% url 'membership_plans' %}" class="btn btn-outline-light fw-bold px-4">Become a Partner</a>
+                {% else %}
+                <a href="{% url 'login' %}?tab=register" class="btn btn-outline-light fw-bold px-4">Become a Partner</a>
+                {% endif %}
             </div>
         </div>
     </div>
