@@ -87,30 +87,30 @@ body {
 }
 
 .membership-section {
-    padding: 40px 20px; /* زيادة padding */
+    padding: 40px 20px;
     text-align: center;
     background: #f8f9ff;
 }
 
 .membership-section h2 {
-    font-size: 2.8rem; /* تكبير العنوان */
+    font-size: 2.8rem;
     margin-bottom: 60px;
     font-weight: 700;
 }
 
 .slider-container {
-    max-width: 1400px; /* زيادة العرض الأقصى */
+    max-width: 1400px;
     margin: 0 auto;
     overflow: hidden;
-    padding: 30px 0; /* زيادة padding */
+    padding: 30px 0;
 }
 
 .slider {
     display: flex;
-    gap: 30px; /* زيادة المسافة بين الباقات */
+    gap: 30px;
     overflow-x: auto;
     scroll-behavior: smooth;
-    padding: 30px 50px; /* زيادة padding */
+    padding: 30px 50px;
     scrollbar-width: thin;
     scrollbar-color: #06b6d4 #f1f1f1;
 }
