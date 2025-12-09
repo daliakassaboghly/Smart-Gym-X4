@@ -13,6 +13,7 @@ urlpatterns = [
     path("membership/cancel/",views.cancel_membership_post,name="cancel_membership_post"),
 
     path("classes/",views.classes_list_view,name="classes_list"),
+    path('classes/trainer/<int:trainer_id>/', views.classes_list_view, name='trainer_classes'),
     path("classes/book/",views.class_booking_post,name="class_booking_post"),
     path("classes/book/cancel/", views.class_booking_cancel_post, name="class_booking_cancel_post"),
 
@@ -23,7 +24,7 @@ urlpatterns = [
     path("trainer/classes/edit/<int:gym_class_id>/", views.trainer_edit_class_get, name="trainer_edit_class_get"),
     path("trainer/classes/edit/", views.trainer_edit_class_post, name="trainer_edit_class_post"),
     path("trainer/classes/cancel/", views.trainer_cancel_class_post, name="trainer_cancel_class_post"),
-
+    path('trainers/', views.trainers_list_view, name='trainers_list'),
     
     path('about/', views.about_page),
      path('profile/', views.profile_view, name='profile'),
