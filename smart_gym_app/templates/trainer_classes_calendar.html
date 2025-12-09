@@ -1,0 +1,197 @@
+{% extends "layout.html" %}
+{% load static %}
+
+{% block title %}My Classes{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/trainer_classes.css' %}">
+
+<div class="trainer-classes-page container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="fw-semibold mb-1">My Classes</h2>
+            <p class="text-muted mb-0">
+                Week from {{ week_start|date:"M d, Y" }} to {{ week_end|date:"M d, Y" }}
+            </p>
+            <div class="mt-2 d-flex gap-2">
+                <a href="{% url 'trainer_classes_calendar' %}?week_start={{ prev_week_start|date:'Y-m-d' }}"
+                   class="btn btn-outline-secondary btn-sm">
+                    « Previous week
+                </a>
+                <a href="{% url 'trainer_classes_calendar' %}?week_start={{ next_week_start|date:'Y-m-d' }}"
+                   class="btn btn-outline-secondary btn-sm">
+                    Next week »
+                </a>
+            </div>
+        </div>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm">
+            Back to dashboard
+        </a>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card shadow-sm trainer-form-card p-3">
+                <h5 class="mb-2">Create new class</h5>
+                <p class="text-muted small mb-3">
+                    Add a group class or 1-on-1 session to your schedule.
+                </p>
+                <form method="post" action="{% url 'trainer_create_class_post' %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label small">Class name</label>
+                        <input type="text" name="name" class="form-control" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small">Description</label>
+                        <textarea name="description" class="form-control" rows="2"></textarea>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small">Start time</label>
+                            <input type="datetime-local" name="start_time" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small">End time</label>
+                            <input type="datetime-local" name="end_time" class="form-control" required>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small">Capacity</label>
+                            <input
+                                type="number"
+                                name="capacity"
+                                id="capacityInput"
+                                class="form-control"
+                                min="1"
+                                required
+                            >
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small">Class type</label>
+                            <select
+                                name="class_type"
+                                id="classTypeSelect"
+                                class="form-select"
+                                required
+                            >
+                                <option value="">Select type</option>
+                                <option value="group">Group class</option>
+                                <option value="one_on_one">1-on-1 session</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-cyan w-100">
+                        Create class
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5 class="mb-0">Scheduled classes</h5>
+                <span class="text-muted small">
+                    Showing classes for this week
+                </span>
+            </div>
+
+            {% if classes %}
+                {% for c in classes %}
+                <div class="card shadow-sm class-item-card mb-3">
+<div class="card-body d-flex justify-content-between align-items-center">
+    <div>
+        <div class="small text-muted">
+            {{ c.start_time|date:"D, M d" }}
+        </div>
+        <div class="fw-semibold">
+            {{ c.start_time|date:"g:i A" }} – {{ c.end_time|date:"g:i A" }}
+        </div>
+        <div class="mt-1">
+            <span class="fw-semibold">
+                {{ c.name }}
+                {% if c.status == "cancelled" %}
+                    <span class="text-danger small ms-2">(Cancelled)</span>
+                {% endif %}
+            </span>
+        </div>
+        <div class="small text-muted mt-1">
+            Capacity: {{ c.capacity }}
+        </div>
+    </div>
+    <div class="text-end">
+        <div class="mb-2">
+            {% if c.class_type == "group" %}
+                <span class="badge class-type-badge">Group class</span>
+            {% elif c.class_type == "one_on_one" %}
+                <span class="badge class-type-badge">1-on-1</span>
+            {% else %}
+                <span class="badge class-type-badge">{{ c.class_type }}</span>
+            {% endif %}
+        </div>
+
+        {% if c.status == "cancelled" %}
+            <div class="small text-danger fw-semibold">
+                This class is cancelled
+            </div>
+        {% else %}
+            <div class="d-flex justify-content-end gap-2">
+                <a href="{% url 'trainer_edit_class_get' c.id %}" class="btn btn-outline-secondary btn-sm">
+                    Edit
+                </a>
+                <form method="post" action="{% url 'trainer_cancel_class_post' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ c.id }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                        Cancel
+                    </button>
+                </form>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="card shadow-sm p-3">
+                    <p class="mb-1 fw-semibold">No classes created for this week yet.</p>
+                    <p class="mb-0 text-muted small">
+                        Use the form on the left to add your first class.
+                    </p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    var classTypeSelect = document.getElementById("classTypeSelect");
+    var capacityInput = document.getElementById("capacityInput");
+
+    if (!classTypeSelect || !capacityInput) return;
+
+    function updateCapacity() {
+        if (classTypeSelect.value === "one_on_one") {
+            capacityInput.value = 1;
+            capacityInput.min = 1;
+            capacityInput.readOnly = true;
+            capacityInput.classList.add("bg-light");
+        } else {
+            capacityInput.readOnly = false;
+            capacityInput.classList.remove("bg-light");
+        }
+    }
+
+    classTypeSelect.addEventListener("change", updateCapacity);
+    updateCapacity();
+});
+</script>
+
+{% endblock %}

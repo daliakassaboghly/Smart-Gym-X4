@@ -1,0 +1,39 @@
+.trainer-classes-page {
+    max-width: 1100px;
+}
+
+.trainer-form-card {
+    border: none;
+    border-radius: 0.75rem;
+}
+
+.class-item-card {
+    border: none;
+    border-radius: 0.75rem;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.class-item-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
+}
+
+.class-type-badge {
+    background-color: var(--sgx-cyan);
+    color: white;
+    padding: 0.35rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+}
+.trainer-classes-page .trainer-form-card .btn-cyan {
+    background-color: #e0f7fb;
+    border-color: var(--sgx-cyan);
+    color: var(--sgx-cyan);
+    font-weight: 600;
+}
+
+.trainer-classes-page .trainer-form-card .btn-cyan:hover {
+    background-color: var(--sgx-cyan);
+    border-color: var(--sgx-cyan);
+    color: #ffffff;
+}

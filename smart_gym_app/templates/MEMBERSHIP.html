@@ -19,17 +19,12 @@
         <div class="slider" id="plansSlider">
             {% for plan in plans %}
             <div class="plan-box">
-                <h3>{{ plan.name }}</h3>
-                <p class="price">${{ plan.price }}</p>
-                <p class="description">{{ plan.description|truncatewords:8 }}</p>
-
-                <a href="{% if user.is_authenticated or 'user_id' in request.session %}
-                {% url 'membership_confirm_get' plan.id %}
-             {% else %}
-                {% url 'login' %}?tab=register
-             {% endif %}" class="join-link">
-                    <button class="join-btn">Join Now</button>
-                </a>
+                <h3>{{plan.name}}</h3>
+                <p>${{plan.price}}</p>
+                <small>{{plan.description|truncatewords:4}}</small><br>
+                 <form method="get" action="{% url 'membership_confirm_get' plan.id %}">
+            <button type="submit">Join</button>
+        </form>
             </div>
             {% endfor %}
         </div>

@@ -14,14 +14,23 @@ urlpatterns = [
 
     path("classes/",views.classes_list_view,name="classes_list"),
     path("classes/book/",views.class_booking_post,name="class_booking_post"),
+    path("classes/book/cancel/", views.class_booking_cancel_post, name="class_booking_cancel_post"),
 
     path("trainer/classes/calendar/",views.trainer_classes_calendar_view,name="trainer_classes_calendar"),
     path("trainer/classes/create/",views.trainer_create_class_post,name="trainer_create_class_post"),
     path("trainer/classes/<int:gym_class_id>/attendance/", views.trainer_attendance_get, name="trainer_attendance_get"),
     path("trainer/classes/attendance/submit/", views.trainer_attendance_post, name="trainer_attendance_post"),
+    path("trainer/classes/edit/<int:gym_class_id>/", views.trainer_edit_class_get, name="trainer_edit_class_get"),
+    path("trainer/classes/edit/", views.trainer_edit_class_post, name="trainer_edit_class_post"),
+    path("trainer/classes/cancel/", views.trainer_cancel_class_post, name="trainer_cancel_class_post"),
+
+    
     path('about/', views.about_page),
      path('profile/', views.profile_view, name='profile'),
     path('profile/edit/', views.profile_edit_view, name='profile_edit'),
+    path('dashboard/', views.dashboard_view, name='dashboard'),
     path('contact/', views.contact_page, name='contact'),
-    path('dashboard/', views.dashboard_page),
+    #path('dashboard/', views.dashboard_page),
+
+
 ]

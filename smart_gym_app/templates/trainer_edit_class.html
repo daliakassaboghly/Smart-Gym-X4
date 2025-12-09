@@ -1,0 +1,121 @@
+{% extends "layout.html" %}
+{% load static %}
+
+{% block title %}Edit Class{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/trainer_classes.css' %}">
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <div class="card shadow-sm p-3">
+                <h4 class="mb-3">Edit class</h4>
+                <form method="post" action="{% url 'trainer_edit_class_post' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ gym_class.id }}">
+
+                    <div class="mb-3">
+                        <label class="form-label small">Class name</label>
+                        <input type="text" name="name" class="form-control" value="{{ gym_class.name }}" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small">Description</label>
+                        <textarea name="description" class="form-control" rows="2">{{ gym_class.description }}</textarea>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small">Start time</label>
+                            <input
+                                type="datetime-local"
+                                name="start_time"
+                                class="form-control"
+                                value="{{ gym_class.start_time|date:'Y-m-d\\TH:i' }}"
+                                required
+                            >
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small">End time</label>
+                            <input
+                                type="datetime-local"
+                                name="end_time"
+                                class="form-control"
+                                value="{{ gym_class.end_time|date:'Y-m-d\\TH:i' }}"
+                                required
+                            >
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small">Capacity</label>
+                            <input
+                                type="number"
+                                name="capacity"
+                                id="editCapacityInput"
+                                class="form-control"
+                                min="1"
+                                value="{{ gym_class.capacity }}"
+                                required
+                            >
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small">Class type</label>
+                            <select
+                                name="class_type"
+                                id="editClassTypeSelect"
+                                class="form-select"
+                                required
+                            >
+                                <option value="">Select type</option>
+                                <option value="group" {% if gym_class.class_type == "group" %}selected{% endif %}>
+                                    Group class
+                                </option>
+                                <option value="one_on_one" {% if gym_class.class_type == "one_on_one" %}selected{% endif %}>
+                                    1-on-1 session
+                                </option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'trainer_classes_calendar' %}" class="btn btn-outline-secondary">
+                            Cancel
+                        </a>
+                        <button type="submit" class="btn btn-cyan">
+                            Save changes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    var classTypeSelect = document.getElementById("editClassTypeSelect");
+    var capacityInput = document.getElementById("editCapacityInput");
+
+    if (!classTypeSelect || !capacityInput) return;
+
+    function updateCapacity() {
+        if (classTypeSelect.value === "one_on_one") {
+            capacityInput.value = 1;
+            capacityInput.min = 1;
+            capacityInput.readOnly = true;
+            capacityInput.classList.add("bg-light");
+        } else {
+            capacityInput.readOnly = false;
+            capacityInput.classList.remove("bg-light");
+        }
+    }
+
+    classTypeSelect.addEventListener("change", updateCapacity);
+    updateCapacity();
+});
+</script>
+
+{% endblock %}
