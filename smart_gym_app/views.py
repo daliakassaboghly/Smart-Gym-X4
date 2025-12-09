@@ -368,6 +368,24 @@ def classes_list_view(request, trainer_id=None):
     active_membership = models.get_user_active_membership(current_user)
     can_book = current_user.role == "client" and active_membership is not None
 
+    user_reviews = {}
+    if user_id:
+        current_user = models.get_current_user(user_id)
+        reviews = models.ClassReview.objects.filter(reviewer=current_user).values('gym_class_id', 'rating', 'comment')
+        for review in reviews:
+            user_reviews[review['gym_class_id']] = {
+                'rating': review['rating'],
+                'comment': review['comment']
+            }
+    
+    trainer_ratings = {}
+    from django.db.models import Avg
+    for trainer in all_trainers:
+        avg = models.ClassReview.objects.filter(
+            reviewee=trainer.user
+        ).aggregate(avg_rating=Avg('rating'))['avg_rating']
+        trainer_ratings[trainer.id] = round(avg, 1) if avg else 0.0
+
     context.update({
         "current_user": current_user,
         "week_start": week_start,
@@ -865,47 +883,3 @@ def admin_client_save(request):
         messages.success(request, "Client created successfully.")
 
     return redirect(reverse("admin_dashboard") + "?section=clients")
-
-
-def review_class_view(request, gym_class_id):
-    if 'user_id' not in request.session:
-        return redirect('login')
-    
-    current_user = models.get_current_user(request.session['user_id'])
-    gym_class = get_object_or_404(models.GymClass, id=gym_class_id)
-    
-    attendance = models.Attendance.objects.filter(
-        user=current_user, 
-        gym_class=gym_class, 
-        status='present'
-    ).first()
-    
-    if not attendance:
-        messages.error(request, "You didn't attend this class.")
-        return redirect('dashboard')
-    
-    if models.ClassReview.objects.filter(reviewer=current_user, gym_class=gym_class).exists():
-        messages.info(request, "You already reviewed this class.")
-        return redirect('dashboard')
-    
-    trainer = gym_class.trainer.user
-    
-    if request.method == 'POST':
-        rating = request.POST.get('rating')
-        comment = request.POST.get('comment', '')
-        
-        models.ClassReview.objects.create(
-            reviewer=current_user,
-            reviewee=trainer,
-            gym_class=gym_class,
-            rating=rating,
-            comment=comment
-        )
-        messages.success(request, "Thank you! Your review has been submitted.")
-        return redirect('dashboard')
-    
-    context = {
-        'gym_class': gym_class,
-        'trainer': trainer,
-    }
-    return render(request, 'review_class.html', context)
