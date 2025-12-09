@@ -7,8 +7,7 @@ from django.db.models import Case, When, IntegerField
 from django.db.models import Sum
 from django.db import transaction, IntegrityError
 from django.utils.crypto import get_random_string
-
-
+from django.db.models import Avg
 import re
 
 class UserManager(models.Manager):
@@ -402,8 +401,20 @@ class ClassReview(models.Model):
         unique_together = ('reviewer', 'gym_class')
         ordering = ['-created_at']
     
-    def __str__(self):
-        return f"{self.reviewer} → {self.reviewee} ({self.rating}★)"
+    @classmethod
+    def get_reviews_for_trainer(cls, trainer_user):
+        return cls.objects.filter(reviewee=trainer_user)
+    
+    @classmethod
+    def get_average_rating_for_trainer(cls, trainer_user):
+        result = cls.objects.filter(reviewee=trainer_user).aggregate(
+            avg_rating=Avg('rating')
+        )
+        return round(result['avg_rating'], 1) if result['avg_rating'] else 0.0
+    
+    @classmethod
+    def get_reviews_count_for_trainer(cls, trainer_user):
+        return cls.objects.filter(reviewee=trainer_user).count()
 
 
 def register_validator(postData):

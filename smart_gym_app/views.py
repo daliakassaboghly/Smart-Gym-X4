@@ -328,22 +328,29 @@ def classes_list_view(request, trainer_id=None):
         return redirect("login")
 
     current_user = models.get_current_user(request.session["user_id"])
-
+    
     context = {}
-
+    classes = None
+    
     if trainer_id:
         try:
             trainer = models.Trainer.objects.select_related('user').get(id=trainer_id)
             classes = models.GymClass.objects.filter(trainer=trainer).order_by('start_time')
             context['trainer_filter'] = trainer.user.full_name
             context['preselected_trainer'] = trainer.user.full_name
-            context['filtered_trainer_id'] = trainer_id 
+            context['filtered_trainer_id'] = trainer_id
+            
+            trainer_rating = models.ClassReview.get_average_rating_for_trainer(trainer.user)
+            trainer_reviews_count = models.ClassReview.get_reviews_count_for_trainer(trainer.user)
+            context['trainer_rating'] = trainer_rating
+            context['trainer_reviews_count'] = trainer_reviews_count
+            
         except models.Trainer.DoesNotExist:
             messages.error(request, "Trainer not found.")
             return redirect('trainers_list')
     else:
         classes = models.get_upcoming_classes()
-
+    
     week_start_str = request.GET.get("week_start")
     if week_start_str:
         try:
@@ -352,59 +359,101 @@ def classes_list_view(request, trainer_id=None):
             reference_date = date.today()
     else:
         reference_date = date.today()
-
+    
     schedule, week_start = models.get_weekly_schedule_data(current_user, reference_date)
-
+    
     prev_week_start = week_start - timedelta(days=7)
     next_week_start = week_start + timedelta(days=7)
-
+    
     class_types_set = set()
     trainers_set = set()
+    
+    all_class_ids = []
+    
     for day_classes in schedule.values():
         for cls in day_classes:
             class_types_set.add(cls["class_type"])
             trainers_set.add(cls["trainer_name"])
-
-    active_membership = models.get_user_active_membership(current_user)
-    can_book = current_user.role == "client" and active_membership is not None
-
+            all_class_ids.append(cls["id"])
+    
     user_reviews = {}
-    if user_id:
-        current_user = models.get_current_user(user_id)
-        reviews = models.ClassReview.objects.filter(reviewer=current_user).values('gym_class_id', 'rating', 'comment')
+    if current_user and hasattr(current_user, 'id'):
+        reviews = models.ClassReview.objects.filter(
+            reviewer=current_user,
+            gym_class_id__in=all_class_ids
+        ).values('gym_class_id', 'rating', 'comment')
+        
         for review in reviews:
             user_reviews[review['gym_class_id']] = {
                 'rating': review['rating'],
                 'comment': review['comment']
             }
     
-    trainer_ratings = {}
-    from django.db.models import Avg
+    class_ratings = {}
+    from django.db.models import Avg, Count
+    
+    ratings_data = models.ClassReview.objects.filter(
+        gym_class_id__in=all_class_ids
+    ).values('gym_class_id').annotate(
+        avg_rating=Avg('rating'),
+        review_count=Count('id')
+    )
+    
+    for item in ratings_data:
+        class_ratings[item['gym_class_id']] = {
+            'avg_rating': round(item['avg_rating'], 1) if item['avg_rating'] else 0.0,
+            'count': item['review_count']
+        }
+    
+    active_membership = models.get_user_active_membership(current_user)
+    can_book = current_user.role == "client" and active_membership is not None
+    
+    all_trainers = models.Trainer.objects.select_related('user').all()
+    trainer_ratings_summary = {}
+    
+    ratings_data = models.ClassReview.objects.filter(
+        reviewee__in=[trainer.user for trainer in all_trainers]
+    ).values('reviewee').annotate(
+        avg_rating=Avg('rating'),
+        review_count=Count('id')
+    )
+    
+    ratings_dict = {
+        item['reviewee']: {
+            'avg_rating': round(item['avg_rating'], 1) if item['avg_rating'] else 0.0,
+            'count': item['review_count']
+        }
+        for item in ratings_data
+    }
+    
     for trainer in all_trainers:
-        avg = models.ClassReview.objects.filter(
-            reviewee=trainer.user
-        ).aggregate(avg_rating=Avg('rating'))['avg_rating']
-        trainer_ratings[trainer.id] = round(avg, 1) if avg else 0.0
-
+        trainer_ratings_summary[trainer.id] = ratings_dict.get(trainer.user_id, {
+            'avg_rating': 0.0,
+            'count': 0
+        })
+    
     context.update({
         "current_user": current_user,
         "week_start": week_start,
         "prev_week_start": prev_week_start,
         "next_week_start": next_week_start,
-        "monday_classes": schedule["monday"],
-        "tuesday_classes": schedule["tuesday"],
-        "wednesday_classes": schedule["wednesday"],
-        "thursday_classes": schedule["thursday"],
-        "friday_classes": schedule["friday"],
-        "saturday_classes": schedule["saturday"],
-        "sunday_classes": schedule["sunday"],
+        "monday_classes": schedule.get("monday", []),
+        "tuesday_classes": schedule.get("tuesday", []),
+        "wednesday_classes": schedule.get("wednesday", []),
+        "thursday_classes": schedule.get("thursday", []),
+        "friday_classes": schedule.get("friday", []),
+        "saturday_classes": schedule.get("saturday", []),
+        "sunday_classes": schedule.get("sunday", []),
         "class_types": sorted(class_types_set),
         "trainers": sorted(trainers_set),
         "can_book": can_book,
         "classes": classes,
-        "preselected_trainer": context.get('preselected_trainer'),
+        "preselected_trainer": context.get('preselected_trainer', ''),
+        "user_reviews": user_reviews,
+        "class_ratings": class_ratings,
+        "trainer_ratings_summary": trainer_ratings_summary,
     })
-
+    
     return render(request, "classes_list.html", context)
 
 
