@@ -23,7 +23,7 @@ urlpatterns = [
     path("trainer/classes/edit/<int:gym_class_id>/", views.trainer_edit_class_get, name="trainer_edit_class_get"),
     path("trainer/classes/edit/", views.trainer_edit_class_post, name="trainer_edit_class_post"),
     path("trainer/classes/cancel/", views.trainer_cancel_class_post, name="trainer_cancel_class_post"),
-
+    path('trainers/', views.trainers_list_view, name='trainers_list'),
     
     path('about/', views.about_page),
      path('profile/', views.profile_view, name='profile'),
