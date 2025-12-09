@@ -1,0 +1,796 @@
+{% extends 'layout.html' %}
+{% load static %}
+{% block title %}Schedule{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/classes_list.css' %}">
+
+
+<div class="container py-4 schedule-page">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="mb-2 mb-md-0">
+            <h2 class="fw-semibold mb-1">SmartGym Schedule</h2>
+            <p class="text-muted mb-0">
+                Week starting {{ week_start|date:"M d, Y" }}
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <div class="btn-group btn-group-sm me-2" role="group" aria-label="Week navigation">
+                <a href="{% url 'classes_list' %}?week_start={{ prev_week_start|date:'Y-m-d' }}"
+                   class="btn btn-outline-secondary">
+                    ‹ Previous week
+                </a>
+                <a href="{% url 'classes_list' %}?week_start={{ next_week_start|date:'Y-m-d' }}"
+                   class="btn btn-outline-secondary">
+                    Next week ›
+                </a>
+            </div>
+            <a href="{% url 'dashboard' %}"
+               class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center back-btn">
+                Back to dashboard
+            </a>
+        </div>
+    </div>
+
+<div class="card p-3 mb-4 shadow-sm">
+    <h6 class="fw-bold mb-3">Filters</h6>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label small">Class Type</label>
+            <select class="form-select" id="filterClassType">
+                <option value="">All</option>
+                {% for t in class_types %}
+                    <option value="{{ t }}">{{ t|title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small">Trainer</label>
+            <select class="form-select" id="filterTrainer">
+                <option value="">All</option>
+                {% for t in trainers %}
+                    <option value="{{ t }}">{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4 d-flex align-items-end">
+            <div class="w-100 d-flex flex-column flex-sm-row gap-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="spots">
+                    <label class="form-check-label small" for="spots">
+                        Show only with spots
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="myClassesOnly">
+                    <label class="form-check-label small" for="myClassesOnly">
+                        My booked classes only
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+<div class="mt-4 d-flex justify-content-between align-items-center">
+    <div>
+        <label class="form-label small">Weekly View:</label>
+        <div class="btn-group" id="dayFilter">
+            <button type="button" class="btn btn-outline-dark btn-sm" data-day="monday">Mon</button>
+            <button type="button" class="btn btn-outline-dark btn-sm" data-day="tuesday">Tue</button>
+            <button type="button" class="btn btn-outline-dark btn-sm" data-day="wednesday">Wed</button>
+            <button type="button" class="btn btn-outline-dark btn-sm" data-day="thursday">Thu</button>
+            <button type="button" class="btn btn-outline-dark btn-sm" data-day="friday">Fri</button>
+            <button type="button" class="btn btn-outline-dark btn-sm" data-day="saturday">Sat</button>
+            <button type="button" class="btn btn-outline-dark btn-sm" data-day="sunday">Sun</button>
+        </div>
+        <span class="ms-3 small text-muted">
+            Current week starting {{ week_start|date:"M d" }}
+        </span>
+    </div>
+
+    <button type="button" id="clearFilters" class="btn btn-outline-secondary btn-sm">
+        Clear filters
+    </button>
+</div>
+
+</div>
+
+
+<div class="day-section" data-day="monday">
+    <h5 class="fw-bold mb-3">Monday</h5>
+    {% if monday_classes %}
+        {% for cls in monday_classes %}
+<div class="class-card shadow-sm p-3 mb-3 bg-white d-flex justify-content-between align-items-center"
+     data-class-type="{{ cls.class_type }}"
+     data-trainer="{{ cls.trainer_name }}"
+     data-spots-left="{{ cls.spots_left }}"
+     data-is-full="{{ cls.is_full }}"
+     data-is-booked="{{ cls.is_booked }}"
+     data-is-cancelled="{{ cls.is_cancelled }}">
+
+
+            <div>
+                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+                <p class="class-name mb-0">{{ cls.name }}</p>
+                <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
+            </div>
+<div class="text-end class-actions">
+    {% if cls.is_cancelled %}
+        <span class="text-danger fw-bold me-3">Cancelled</span>
+        {% if cls.is_booked %}
+            <div class="small text-muted">
+                You were booked in this class.
+            </div>
+        {% endif %}
+    {% else %}
+        {% if cls.is_booked %}
+            {% if cls.has_started %}
+                <button type="button" class="btn btn-outline-success btn-sm" disabled>
+                    Booked
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_cancel_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                        Cancel booking
+                    </button>
+                </form>
+            {% endif %}
+        {% else %}
+            {% if cls.is_full %}
+                <span class="text-danger fw-bold me-3">FULL</span>
+            {% elif cls.has_started %}
+                <span class="text-muted small me-3">Already started</span>
+            {% else %}
+                <span class="text-muted small me-3">
+                    {{ cls.spots_left }} spots left
+                </span>
+            {% endif %}
+
+            {% if not can_book %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+                <div class="small text-muted mt-1">
+                    You need an active membership as a client to book.
+                </div>
+            {% elif cls.is_full or cls.has_started %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        Book
+                    </button>
+                </form>
+            {% endif %}
+        {% endif %}
+    {% endif %}
+</div>
+
+
+
+
+        </div>
+        {% endfor %}
+    {% else %}
+        <p class="text-muted small mb-4">No classes scheduled for Monday.</p>
+    {% endif %}
+</div>
+
+<div class="day-section" data-day="tuesday">
+    <h5 class="fw-bold mt-5 mb-3">Tuesday</h5>
+    {% if tuesday_classes %}
+        {% for cls in tuesday_classes %}
+<div class="class-card shadow-sm p-3 mb-3 bg-white d-flex justify-content-between align-items-center"
+     data-class-type="{{ cls.class_type }}"
+     data-trainer="{{ cls.trainer_name }}"
+     data-spots-left="{{ cls.spots_left }}"
+     data-is-full="{{ cls.is_full }}"
+     data-is-booked="{{ cls.is_booked }}"
+     data-is-cancelled="{{ cls.is_cancelled }}">
+
+
+            <div>
+                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+                <p class="class-name mb-0">{{ cls.name }}</p>
+                <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
+            </div>
+<div class="text-end class-actions">
+    {% if cls.is_cancelled %}
+        <span class="text-danger fw-bold me-3">Cancelled</span>
+        {% if cls.is_booked %}
+            <div class="small text-muted">
+                You were booked in this class.
+            </div>
+        {% endif %}
+    {% else %}
+        {% if cls.is_booked %}
+            {% if cls.has_started %}
+                <button type="button" class="btn btn-outline-success btn-sm" disabled>
+                    Booked
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_cancel_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                        Cancel booking
+                    </button>
+                </form>
+            {% endif %}
+        {% else %}
+            {% if cls.is_full %}
+                <span class="text-danger fw-bold me-3">FULL</span>
+            {% elif cls.has_started %}
+                <span class="text-muted small me-3">Already started</span>
+            {% else %}
+                <span class="text-muted small me-3">
+                    {{ cls.spots_left }} spots left
+                </span>
+            {% endif %}
+
+            {% if not can_book %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+                <div class="small text-muted mt-1">
+                    You need an active membership as a client to book.
+                </div>
+            {% elif cls.is_full or cls.has_started %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        Book
+                    </button>
+                </form>
+            {% endif %}
+        {% endif %}
+    {% endif %}
+</div>
+
+        </div>
+        {% endfor %}
+    {% else %}
+        <p class="text-muted small mb-4">No classes scheduled for Tuesday.</p>
+    {% endif %}
+</div>
+
+<div class="day-section" data-day="wednesday">
+    <h5 class="fw-bold mt-5 mb-3">Wednesday</h5>
+    {% if wednesday_classes %}
+        {% for cls in wednesday_classes %}
+<div class="class-card shadow-sm p-3 mb-3 bg-white d-flex justify-content-between align-items-center"
+     data-class-type="{{ cls.class_type }}"
+     data-trainer="{{ cls.trainer_name }}"
+     data-spots-left="{{ cls.spots_left }}"
+     data-is-full="{{ cls.is_full }}"
+     data-is-booked="{{ cls.is_booked }}"
+     data-is-cancelled="{{ cls.is_cancelled }}">
+
+
+            <div>
+                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+                <p class="class-name mb-0">{{ cls.name }}</p>
+                <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
+            </div>
+<div class="text-end class-actions">
+    {% if cls.is_cancelled %}
+        <span class="text-danger fw-bold me-3">Cancelled</span>
+        {% if cls.is_booked %}
+            <div class="small text-muted">
+                You were booked in this class.
+            </div>
+        {% endif %}
+    {% else %}
+        {% if cls.is_booked %}
+            {% if cls.has_started %}
+                <button type="button" class="btn btn-outline-success btn-sm" disabled>
+                    Booked
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_cancel_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                        Cancel booking
+                    </button>
+                </form>
+            {% endif %}
+        {% else %}
+            {% if cls.is_full %}
+                <span class="text-danger fw-bold me-3">FULL</span>
+            {% elif cls.has_started %}
+                <span class="text-muted small me-3">Already started</span>
+            {% else %}
+                <span class="text-muted small me-3">
+                    {{ cls.spots_left }} spots left
+                </span>
+            {% endif %}
+
+            {% if not can_book %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+                <div class="small text-muted mt-1">
+                    You need an active membership as a client to book.
+                </div>
+            {% elif cls.is_full or cls.has_started %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        Book
+                    </button>
+                </form>
+            {% endif %}
+        {% endif %}
+    {% endif %}
+</div>
+
+
+        </div>
+        {% endfor %}
+    {% else %}
+        <p class="text-muted small mb-4">No classes scheduled for Wednesday.</p>
+    {% endif %}
+</div>
+
+<div class="day-section" data-day="thursday">
+    <h5 class="fw-bold mt-5 mb-3">Thursday</h5>
+    {% if thursday_classes %}
+        {% for cls in thursday_classes %}
+<div class="class-card shadow-sm p-3 mb-3 bg-white d-flex justify-content-between align-items-center"
+     data-class-type="{{ cls.class_type }}"
+     data-trainer="{{ cls.trainer_name }}"
+     data-spots-left="{{ cls.spots_left }}"
+     data-is-full="{{ cls.is_full }}"
+     data-is-booked="{{ cls.is_booked }}"
+     data-is-cancelled="{{ cls.is_cancelled }}">
+
+
+            <div>
+                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+                <p class="class-name mb-0">{{ cls.name }}</p>
+                <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
+            </div>
+<div class="text-end class-actions">
+    {% if cls.is_cancelled %}
+        <span class="text-danger fw-bold me-3">Cancelled</span>
+        {% if cls.is_booked %}
+            <div class="small text-muted">
+                You were booked in this class.
+            </div>
+        {% endif %}
+    {% else %}
+        {% if cls.is_booked %}
+            {% if cls.has_started %}
+                <button type="button" class="btn btn-outline-success btn-sm" disabled>
+                    Booked
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_cancel_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                        Cancel booking
+                    </button>
+                </form>
+            {% endif %}
+        {% else %}
+            {% if cls.is_full %}
+                <span class="text-danger fw-bold me-3">FULL</span>
+            {% elif cls.has_started %}
+                <span class="text-muted small me-3">Already started</span>
+            {% else %}
+                <span class="text-muted small me-3">
+                    {{ cls.spots_left }} spots left
+                </span>
+            {% endif %}
+
+            {% if not can_book %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+                <div class="small text-muted mt-1">
+                    You need an active membership as a client to book.
+                </div>
+            {% elif cls.is_full or cls.has_started %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        Book
+                    </button>
+                </form>
+            {% endif %}
+        {% endif %}
+    {% endif %}
+</div>
+
+
+        </div>
+        {% endfor %}
+    {% else %}
+        <p class="text-muted small mb-4">No classes scheduled for Thursday.</p>
+    {% endif %}
+</div>
+
+<div class="day-section" data-day="friday">
+    <h5 class="fw-bold mt-5 mb-3">Friday</h5>
+    {% if friday_classes %}
+        {% for cls in friday_classes %}
+<div class="class-card shadow-sm p-3 mb-3 bg-white d-flex justify-content-between align-items-center"
+     data-class-type="{{ cls.class_type }}"
+     data-trainer="{{ cls.trainer_name }}"
+     data-spots-left="{{ cls.spots_left }}"
+     data-is-full="{{ cls.is_full }}"
+     data-is-booked="{{ cls.is_booked }}"
+     data-is-cancelled="{{ cls.is_cancelled }}">
+
+
+            <div>
+                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+                <p class="class-name mb-0">{{ cls.name }}</p>
+                <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
+            </div>
+<div class="text-end class-actions">
+    {% if cls.is_cancelled %}
+        <span class="text-danger fw-bold me-3">Cancelled</span>
+        {% if cls.is_booked %}
+            <div class="small text-muted">
+                You were booked in this class.
+            </div>
+        {% endif %}
+    {% else %}
+        {% if cls.is_booked %}
+            {% if cls.has_started %}
+                <button type="button" class="btn btn-outline-success btn-sm" disabled>
+                    Booked
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_cancel_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                        Cancel booking
+                    </button>
+                </form>
+            {% endif %}
+        {% else %}
+            {% if cls.is_full %}
+                <span class="text-danger fw-bold me-3">FULL</span>
+            {% elif cls.has_started %}
+                <span class="text-muted small me-3">Already started</span>
+            {% else %}
+                <span class="text-muted small me-3">
+                    {{ cls.spots_left }} spots left
+                </span>
+            {% endif %}
+
+            {% if not can_book %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+                <div class="small text-muted mt-1">
+                    You need an active membership as a client to book.
+                </div>
+            {% elif cls.is_full or cls.has_started %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        Book
+                    </button>
+                </form>
+            {% endif %}
+        {% endif %}
+    {% endif %}
+</div>
+
+        </div>
+        {% endfor %}
+    {% else %}
+        <p class="text-muted small mb-4">No classes scheduled for Friday.</p>
+    {% endif %}
+</div>
+
+<div class="day-section" data-day="saturday">
+    <h5 class="fw-bold mt-5 mb-3">Saturday</h5>
+    {% if saturday_classes %}
+        {% for cls in saturday_classes %}
+<div class="class-card shadow-sm p-3 mb-3 bg-white d-flex justify-content-between align-items-center"
+     data-class-type="{{ cls.class_type }}"
+     data-trainer="{{ cls.trainer_name }}"
+     data-spots-left="{{ cls.spots_left }}"
+     data-is-full="{{ cls.is_full }}"
+     data-is-booked="{{ cls.is_booked }}"
+     data-is-cancelled="{{ cls.is_cancelled }}">
+
+
+            <div>
+                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+                <p class="class-name mb-0">{{ cls.name }}</p>
+                <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
+            </div>
+<div class="text-end class-actions">
+    {% if cls.is_cancelled %}
+        <span class="text-danger fw-bold me-3">Cancelled</span>
+        {% if cls.is_booked %}
+            <div class="small text-muted">
+                You were booked in this class.
+            </div>
+        {% endif %}
+    {% else %}
+        {% if cls.is_booked %}
+            {% if cls.has_started %}
+                <button type="button" class="btn btn-outline-success btn-sm" disabled>
+                    Booked
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_cancel_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                        Cancel booking
+                    </button>
+                </form>
+            {% endif %}
+        {% else %}
+            {% if cls.is_full %}
+                <span class="text-danger fw-bold me-3">FULL</span>
+            {% elif cls.has_started %}
+                <span class="text-muted small me-3">Already started</span>
+            {% else %}
+                <span class="text-muted small me-3">
+                    {{ cls.spots_left }} spots left
+                </span>
+            {% endif %}
+
+            {% if not can_book %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+                <div class="small text-muted mt-1">
+                    You need an active membership as a client to book.
+                </div>
+            {% elif cls.is_full or cls.has_started %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        Book
+                    </button>
+                </form>
+            {% endif %}
+        {% endif %}
+    {% endif %}
+</div>
+
+
+        </div>
+        {% endfor %}
+    {% else %}
+        <p class="text-muted small mb-4">No classes scheduled for Saturday.</p>
+    {% endif %}
+</div>
+
+<div class="day-section" data-day="sunday">
+    <h5 class="fw-bold mt-5 mb-3">Sunday</h5>
+    {% if sunday_classes %}
+        {% for cls in sunday_classes %}
+<div class="class-card shadow-sm p-3 mb-3 bg-white d-flex justify-content-between align-items-center"
+     data-class-type="{{ cls.class_type }}"
+     data-trainer="{{ cls.trainer_name }}"
+     data-spots-left="{{ cls.spots_left }}"
+     data-is-full="{{ cls.is_full }}"
+     data-is-booked="{{ cls.is_booked }}"
+     data-is-cancelled="{{ cls.is_cancelled }}">
+
+            <div>
+                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+                <p class="class-name mb-0">{{ cls.name }}</p>
+                <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
+            </div>
+<div class="text-end class-actions">
+    {% if cls.is_cancelled %}
+        <span class="text-danger fw-bold me-3">Cancelled</span>
+        {% if cls.is_booked %}
+            <div class="small text-muted">
+                You were booked in this class.
+            </div>
+        {% endif %}
+    {% else %}
+        {% if cls.is_booked %}
+            {% if cls.has_started %}
+                <button type="button" class="btn btn-outline-success btn-sm" disabled>
+                    Booked
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_cancel_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                        Cancel booking
+                    </button>
+                </form>
+            {% endif %}
+        {% else %}
+            {% if cls.is_full %}
+                <span class="text-danger fw-bold me-3">FULL</span>
+            {% elif cls.has_started %}
+                <span class="text-muted small me-3">Already started</span>
+            {% else %}
+                <span class="text-muted small me-3">
+                    {{ cls.spots_left }} spots left
+                </span>
+            {% endif %}
+
+            {% if not can_book %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+                <div class="small text-muted mt-1">
+                    You need an active membership as a client to book.
+                </div>
+            {% elif cls.is_full or cls.has_started %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                    Book
+                </button>
+            {% else %}
+                <form method="post" action="{% url 'class_booking_post' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="gym_class_id" value="{{ cls.id }}">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        Book
+                    </button>
+                </form>
+            {% endif %}
+        {% endif %}
+    {% endif %}
+</div>
+
+
+
+        </div>
+        {% endfor %}
+    {% else %}
+        <p class="text-muted small mb-4">No classes scheduled for Sunday.</p>
+    {% endif %}
+</div>
+
+
+
+
+</div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    var dayButtons = document.querySelectorAll("#dayFilter button[data-day]");
+    var sections = document.querySelectorAll(".day-section");
+    var classTypeSelect = document.getElementById("filterClassType");
+    var trainerSelect = document.getElementById("filterTrainer");
+    var spotsCheckbox = document.getElementById("spots");
+    var myClassesCheckbox = document.getElementById("myClassesOnly");
+    var clearBtn = document.getElementById("clearFilters");
+    var activeDay = null;
+
+    function applyFilters() {
+        var selectedType = classTypeSelect.value;
+        var selectedTrainer = trainerSelect.value;
+        var onlySpots = spotsCheckbox.checked;
+        var onlyMine = myClassesCheckbox && myClassesCheckbox.checked;
+
+        sections.forEach(function (section) {
+            var sectionDay = section.getAttribute("data-day");
+            var sectionVisible = !activeDay || activeDay === sectionDay;
+
+            section.style.display = sectionVisible ? "" : "none";
+            if (!sectionVisible) {
+                return;
+            }
+
+        var cards = section.querySelectorAll(".class-card");
+        cards.forEach(function (card) {
+            var cardType = (card.getAttribute("data-class-type") || "").trim();
+            var cardTrainer = (card.getAttribute("data-trainer") || "").trim();
+            var spotsLeft = parseInt(card.getAttribute("data-spots-left") || "0", 10);
+            var isFullAttr = (card.getAttribute("data-is-full") || "").toLowerCase();
+            var isFull = isFullAttr === "true";
+            var isBookedAttr = (card.getAttribute("data-is-booked") || "").toLowerCase();
+            var isBooked = isBookedAttr === "true";
+            var isCancelledAttr = (card.getAttribute("data-is-cancelled") || "").toLowerCase();
+            var isCancelled = isCancelledAttr === "true";
+
+            var show = true;
+            if (selectedType && cardType !== selectedType) show = false;
+            if (selectedTrainer && cardTrainer !== selectedTrainer) show = false;
+            if (onlySpots && (isFull || spotsLeft <= 0 || isCancelled)) show = false;
+            if (onlyMine && !isBooked) show = false;
+
+            if (show) {
+                card.classList.remove("hidden-card");
+            } else {
+                card.classList.add("hidden-card");
+            }
+        });
+
+        });
+    }
+
+    function clearFilters() {
+        classTypeSelect.value = "";
+        trainerSelect.value = "";
+        spotsCheckbox.checked = false;
+        if (myClassesCheckbox) {
+            myClassesCheckbox.checked = false;
+        }
+        activeDay = null;
+
+        dayButtons.forEach(function (b) {
+            b.classList.remove("btn-dark");
+            b.classList.add("btn-outline-dark");
+        });
+
+        applyFilters();
+    }
+
+    dayButtons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            var day = btn.getAttribute("data-day");
+            if (activeDay === day) {
+                activeDay = null;
+                dayButtons.forEach(function (b) {
+                    b.classList.remove("btn-dark");
+                    b.classList.add("btn-outline-dark");
+                });
+            } else {
+                activeDay = day;
+                dayButtons.forEach(function (b) {
+                    b.classList.remove("btn-dark");
+                    b.classList.add("btn-outline-dark");
+                });
+                btn.classList.remove("btn-outline-dark");
+                btn.classList.add("btn-dark");
+            }
+            applyFilters();
+        });
+    });
+
+    classTypeSelect.addEventListener("change", applyFilters);
+    trainerSelect.addEventListener("change", applyFilters);
+    spotsCheckbox.addEventListener("change", applyFilters);
+    if (myClassesCheckbox) {
+        myClassesCheckbox.addEventListener("change", applyFilters);
+    }
+    clearBtn.addEventListener("click", clearFilters);
+
+    applyFilters();
+});
+</script>
+
+
+{% endblock %}

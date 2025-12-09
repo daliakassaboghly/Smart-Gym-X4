@@ -3,6 +3,7 @@ from django.http import JsonResponse
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from datetime import datetime, timedelta, date, time
+from django.utils import timezone
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.core.mail import send_mail, BadHeaderError
@@ -66,7 +67,10 @@ def auth_view(request):
             if user:
                 request.session['user_id'] = user.id
                 request.session['role'] = user.role
-                return redirect('home')
+                pending_plan_id = request.session.pop('pending_membership_plan_id', None)
+                if pending_plan_id and user.role == "client":
+                    return redirect('membership_confirm_get', plan_id=pending_plan_id)
+                return redirect('dashboard')
             else:
                 request.session['login_errors'] = ['Invalid email or password.']
                 return redirect('login')
@@ -87,7 +91,10 @@ def auth_view(request):
                 user = models.create_user(postData)
                 request.session['user_id'] = user.id
                 request.session['role'] = user.role
-                return redirect('home')
+                pending_plan_id = request.session.pop('pending_membership_plan_id', None)
+                if pending_plan_id and user.role == "client":
+                    return redirect('membership_confirm_get', plan_id=pending_plan_id)
+                return redirect('dashboard')
 
     return render(request, 'auth/login.html', {
         'active_tab': active_tab,
@@ -122,18 +129,24 @@ def membership_confirmation_get(request, plan_id):
         request.session["pending_membership_plan_id"] = plan_id
         return redirect("login")
     current_user = models.get_current_user(request.session["user_id"])
-    try:
-        selected_plan = models.get_membership_plan_by_id(plan_id)
-    except models.MembershipPlan.DoesNotExist:
+    if current_user.role != "client":
+        messages.error(request, "Only clients can join membership plans. Please register with a client account.")
+        return redirect("membership_plans")
+    selected_plan = models.get_membership_plan_by_id(plan_id)
+    if selected_plan is None:
         messages.error(request, "Selected plan does not exist.")
         return redirect("membership_plans")
     plans = models.get_all_membership_plans()
+    default_start = timezone.now().strftime("%Y-%m-%dT%H:%M")
     context = {
         "plans": plans,
         "selected_plan": selected_plan,
         "current_user": current_user,
+        "form_data": {},
+        "default_start": default_start,
     }
-    return render(request, "membership_confirmation.html", context)
+    return render(request, "Subscription.html", context)
+
 
 
 def membership_confirmation_post(request):
@@ -145,6 +158,9 @@ def membership_confirmation_post(request):
             request.session["pending_membership_plan_id"] = plan_id
         return redirect("login")
     current_user = models.get_current_user(request.session["user_id"])
+    if current_user.role != "client":
+        messages.error(request, "Only clients can join membership plans. Please register with a client account.")
+        return redirect("membership_plans")
     errors = models.Membership.objects.validate_create(current_user, request.POST)
     if len(errors) > 0:
         for key in errors:
@@ -153,17 +169,16 @@ def membership_confirmation_post(request):
         selected_plan_id = request.POST.get("plan_id")
         selected_plan = None
         if selected_plan_id:
-            try:
-                selected_plan = models.get_membership_plan_by_id(selected_plan_id)
-            except models.MembershipPlan.DoesNotExist:
-                selected_plan = None
+            selected_plan = models.get_membership_plan_by_id(selected_plan_id)
+        default_start = timezone.now().strftime("%Y-%m-%dT%H:%M")
         context = {
             "plans": plans,
             "selected_plan": selected_plan,
             "current_user": current_user,
             "form_data": request.POST,
+            "default_start": default_start,
         }
-        return render(request, "membership_confirmation.html", context)
+        return render(request, "Subscription.html", context)
     membership = models.create_membership_from_post(current_user, request.POST)
     if membership is None:
         messages.error(request, "Unable to create membership. Please contact support.")
@@ -172,7 +187,8 @@ def membership_confirmation_post(request):
             return redirect("membership_confirm_get", plan_id=plan_id)
         return redirect("membership_plans")
     messages.success(request, "Membership created successfully.")
-    return redirect("membership_plans")
+    return redirect("dashboard")
+
 
 
 def edit_membership_get(request, membership_id):
@@ -250,31 +266,49 @@ def cancel_membership_post(request):
 def trainer_classes_calendar_view(request):
     if "user_id" not in request.session:
         return redirect("login")
+
     current_user = models.get_current_user(request.session["user_id"])
+
     try:
         trainer = models.get_trainer_for_user(current_user)
     except models.Trainer.DoesNotExist:
-        messages.error(request, "Trainer not found.")
-        return redirect("membership_plans")
-    start_date_str = request.GET.get("start_date")
-    if start_date_str:
+        messages.error(request, "You don't have permisson to view this page.")
+        return redirect("dashboard")
+
+    if trainer is None:
+        messages.error(request, "You don't have permisson to view this page.")
+        return redirect("dashboard")
+
+    week_start_str = request.GET.get("week_start")
+    if week_start_str:
         try:
-            start_date = datetime.fromisoformat(start_date_str).date()
+            base_date = datetime.strptime(week_start_str, "%Y-%m-%d").date()
         except ValueError:
-            start_date = date.today()
+            base_date = date.today()
     else:
-        start_date = date.today()
-    start = datetime.combine(start_date, time.min)
+        base_date = date.today()
+
+    week_start = base_date - timedelta(days=base_date.weekday())
+    week_end = week_start + timedelta(days=6)
+
+    start = datetime.combine(week_start, time.min)
     end = start + timedelta(days=7)
+
     classes = models.get_trainer_classes_for_range(trainer, start, end)
+
+    prev_week_start = week_start - timedelta(days=7)
+    next_week_start = week_start + timedelta(days=7)
+
     context = {
         "trainer": trainer,
         "classes": classes,
-        "start_date": start_date,
-        "end_date": end.date(),
+        "week_start": week_start,
+        "week_end": week_end,
+        "prev_week_start": prev_week_start,
+        "next_week_start": next_week_start,
     }
-    return render(request, "trainer_classes_calendar.html", context)
 
+    return render(request, "trainer_classes_calendar.html", context)
 
 def trainer_create_class_post(request):
     if request.method != "POST":
@@ -296,17 +330,56 @@ def trainer_create_class_post(request):
     return redirect("trainer_classes_calendar")
 
 
-
 def classes_list_view(request):
-    current_user = None
-    if "user_id" in request.session:
-        current_user = models.get_current_user(request.session["user_id"])
-    classes = models.get_upcoming_classes()
+    if "user_id" not in request.session:
+        return redirect("login")
+
+    current_user = models.get_current_user(request.session["user_id"])
+
+    week_start_str = request.GET.get("week_start")
+    if week_start_str:
+        try:
+            reference_date = datetime.strptime(week_start_str, "%Y-%m-%d").date()
+        except ValueError:
+            reference_date = date.today()
+    else:
+        reference_date = date.today()
+
+
+    schedule, week_start = models.get_weekly_schedule_data(current_user, reference_date)
+
+    prev_week_start = week_start - timedelta(days=7)
+    next_week_start = week_start + timedelta(days=7)
+
+    class_types_set = set()
+    trainers_set = set()
+    for day_classes in schedule.values():
+        for cls in day_classes:
+            class_types_set.add(cls["class_type"])
+            trainers_set.add(cls["trainer_name"])
+
+    active_membership = models.get_user_active_membership(current_user)
+    can_book = current_user.role == "client" and active_membership is not None
+
     context = {
-        "classes": classes,
         "current_user": current_user,
+        "week_start": week_start,
+        "prev_week_start": prev_week_start,
+        "next_week_start": next_week_start,
+        "monday_classes": schedule["monday"],
+        "tuesday_classes": schedule["tuesday"],
+        "wednesday_classes": schedule["wednesday"],
+        "thursday_classes": schedule["thursday"],
+        "friday_classes": schedule["friday"],
+        "saturday_classes": schedule["saturday"],
+        "sunday_classes": schedule["sunday"],
+        "class_types": sorted(class_types_set),
+        "trainers": sorted(trainers_set),
+        "can_book": can_book,
     }
+
     return render(request, "classes_list.html", context)
+
 
 
 def class_booking_post(request):
@@ -553,3 +626,134 @@ def profile_edit_view(request):
         'coach_form': coach_form,
     }
     return render(request, 'profile_edit.html', context)
+
+
+def dashboard_view(request):
+    if "user_id" not in request.session:
+        return redirect("login")
+    current_user = models.get_current_user(request.session["user_id"])
+    data = models.get_user_dashboard_data(current_user)
+    context = {
+        "current_user": current_user,
+    }
+    context.update(data)
+    return render(request, "user_dashboard.html", context)
+
+
+def class_booking_cancel_post(request):
+    if request.method != "POST":
+        return redirect("classes_list")
+    if "user_id" not in request.session:
+        return redirect("login")
+    current_user = models.get_current_user(request.session["user_id"])
+    gym_class_id = request.POST.get("gym_class_id")
+    if not gym_class_id:
+        messages.error(request, "Class not found.")
+        return redirect("classes_list")
+    gym_class = models.get_gym_class_by_id(gym_class_id)
+    if gym_class is None:
+        messages.error(request, "Class not found.")
+        return redirect("classes_list")
+    now = timezone.now()
+    if gym_class.start_time <= now:
+        messages.error(request, "You cannot cancel a class that has already started.")
+        return redirect("classes_list")
+    booking = models.ClassBooking.objects.filter(user=current_user, gym_class=gym_class).first()
+    if booking is None:
+        messages.error(request, "Booking not found.")
+        return redirect("classes_list")
+    booking.delete()
+    messages.success(request, "Class booking cancelled successfully.")
+    return redirect("classes_list")
+
+
+def trainer_edit_class_get(request, gym_class_id):
+    if "user_id" not in request.session:
+        return redirect("login")
+
+    current_user = models.get_current_user(request.session["user_id"])
+    trainer = models.get_trainer_for_user(current_user)
+    if trainer is None:
+        messages.error(request, "Trainer not found.")
+        return redirect("dashboard")
+
+    gym_class = models.get_gym_class_for_trainer(gym_class_id, trainer)
+    if gym_class is None:
+        messages.error(request, "Class not found.")
+        return redirect("trainer_classes_calendar")
+
+    context = {
+        "trainer": trainer,
+        "gym_class": gym_class,
+    }
+    return render(request, "trainer_edit_class.html", context)
+
+
+def trainer_edit_class_post(request):
+    if request.method != "POST":
+        return redirect("trainer_classes_calendar")
+
+    if "user_id" not in request.session:
+        return redirect("login")
+
+    current_user = models.get_current_user(request.session["user_id"])
+    trainer = models.get_trainer_for_user(current_user)
+    if trainer is None:
+        messages.error(request, "Trainer not found.")
+        return redirect("dashboard")
+
+    gym_class_id = request.POST.get("gym_class_id")
+    if not gym_class_id:
+        messages.error(request, "Class not found.")
+        return redirect("trainer_classes_calendar")
+
+    gym_class = models.get_gym_class_for_trainer(gym_class_id, trainer)
+    if gym_class is None:
+        messages.error(request, "Class not found.")
+        return redirect("trainer_classes_calendar")
+
+    errors = models.GymClass.objects.validate_update(trainer, gym_class, request.POST)
+    if errors:
+        for key in errors:
+            messages.error(request, errors[key])
+        return redirect("trainer_edit_class_get", gym_class_id=gym_class.id)
+
+    models.update_gym_class_from_post(gym_class, request.POST)
+    messages.success(request, "Class updated successfully.")
+    return redirect("trainer_classes_calendar")
+
+
+
+
+def trainer_cancel_class_post(request):
+    if request.method != "POST":
+        return redirect("trainer_classes_calendar")
+
+    if "user_id" not in request.session:
+        return redirect("login")
+
+    current_user = models.get_current_user(request.session["user_id"])
+    trainer = models.get_trainer_for_user(current_user)
+    if trainer is None:
+        messages.error(request, "Trainer not found.")
+        return redirect("dashboard")
+
+    gym_class_id = request.POST.get("gym_class_id")
+    if not gym_class_id:
+        messages.error(request, "Class not found.")
+        return redirect("trainer_classes_calendar")
+
+    gym_class = models.get_gym_class_for_trainer(gym_class_id, trainer)
+    if gym_class is None:
+        messages.error(request, "Class not found.")
+        return redirect("trainer_classes_calendar")
+
+    errors = models.GymClass.objects.validate_trainer_cancel(trainer, gym_class)
+    if errors:
+        for key in errors:
+            messages.error(request, errors[key])
+        return redirect("trainer_classes_calendar")
+
+    models.cancel_class(gym_class)
+    messages.success(request, "Class cancelled successfully.")
+    return redirect("trainer_classes_calendar")

@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, date, time
 from django.utils import timezone
 from decimal import Decimal
 from django.db.models import Case, When, IntegerField
+from django.db import transaction, IntegrityError
+
 import re
 
 class UserManager(models.Manager):
@@ -24,12 +26,17 @@ class MembershipManager(models.Manager):
         except MembershipPlan.DoesNotExist:
             errors["plan_id"] = "Selected plan does not exist."
             return errors
+        raw_date = post_data["start_date"]
+
         try:
-            start_date_value = datetime.fromisoformat(post_data["start_date"])
+            if "T" in raw_date:
+                start_date_value = datetime.strptime(raw_date, "%Y-%m-%dT%H:%M")
+            else:
+                start_date_value = datetime.strptime(raw_date, "%Y-%m-%d")
         except ValueError:
             errors["start_date"] = "Invalid start date format."
             return errors
-        now = datetime.now()
+        now = timezone.now()
         if start_date_value < now:
             errors["start_date"] = "Start date must be in the future or now."
         existing = self.filter(user=user, status__in=["pending", "active"])
@@ -50,12 +57,17 @@ class MembershipManager(models.Manager):
         except MembershipPlan.DoesNotExist:
             errors["plan_id"] = "Selected plan does not exist."
             return errors
+        raw_date = post_data["start_date"]
+
         try:
-            start_date_value = datetime.fromisoformat(post_data["start_date"])
+            if "T" in raw_date:
+                start_date_value = datetime.strptime(raw_date, "%Y-%m-%dT%H:%M")
+            else:
+                start_date_value = datetime.strptime(raw_date, "%Y-%m-%d")
         except ValueError:
             errors["start_date"] = "Invalid start date format."
             return errors
-        now = datetime.now()
+        now = timezone.now()
         if start_date_value < now:
             errors["start_date"] = "Start date must be in the future or now."
         if not membership_can_modify(membership):
@@ -81,12 +93,21 @@ class GymClassManager(models.Manager):
             errors["class_type"] = "Class type is required."
             return errors
         try:
-            start_time_value = datetime.fromisoformat(post_data["start_time"])
+            raw_start = post_data["start_time"]
+            if "T" in raw_start:
+                start_time_value = datetime.strptime(raw_start, "%Y-%m-%dT%H:%M")
+            else:
+                start_time_value = datetime.strptime(raw_start, "%Y-%m-%d %H:%M")
         except ValueError:
             errors["start_time"] = "Invalid start time format."
             return errors
+
         try:
-            end_time_value = datetime.fromisoformat(post_data["end_time"])
+            raw_end = post_data["end_time"]
+            if "T" in raw_end:
+                end_time_value = datetime.strptime(raw_end, "%Y-%m-%dT%H:%M")
+            else:
+                end_time_value = datetime.strptime(raw_end, "%Y-%m-%d %H:%M")
         except ValueError:
             errors["end_time"] = "Invalid end time format."
             return errors
@@ -95,7 +116,7 @@ class GymClassManager(models.Manager):
         except ValueError:
             errors["capacity"] = "Capacity must be a number."
             return errors
-        now = datetime.now()
+        now = timezone.now()
         if start_time_value < now:
             errors["start_time"] = "Start time must be in the future or now."
             return errors
@@ -110,11 +131,48 @@ class GymClassManager(models.Manager):
             return errors
         return errors
 
+    def validate_trainer_cancel(self, trainer, gym_class):
+        errors = {}
+        now = timezone.now()
+        if gym_class.trainer != trainer:
+            errors["trainer"] = "You are not allowed to cancel this class."
+        if gym_class.start_time <= now:
+            errors["start_time"] = "You cannot cancel a class that has already started."
+        if getattr(gym_class, "status", "scheduled") == "cancelled":
+            errors["status"] = "This class is already cancelled."
+        return errors
+
+    def validate_update(self, trainer, gym_class, post_data):
+        errors = self.validate_create(trainer, post_data)
+        if errors:
+            return errors
+
+        try:
+            new_capacity = int(post_data.get("capacity", 0))
+        except ValueError:
+            errors["capacity"] = "Capacity must be a number."
+            return errors
+
+        booked_count = ClassBooking.objects.filter(
+            gym_class=gym_class,
+            status="booked",
+        ).count()
+
+        if new_capacity < booked_count:
+            errors["capacity"] = (
+                f"Capacity cannot be less than the number of booked clients ({booked_count})."
+            )
+
+        return errors
 
 class ClassBookingManager(models.Manager):
     def validate_booking(self, user, gym_class):
         errors = {}
-        now = datetime.now()
+        now = timezone.now()
+        status = getattr(gym_class, "status", "scheduled")
+        if status == "cancelled":
+            errors["status"] = "You cannot book this class because it was cancelled."
+            return errors
         if gym_class.start_time <= now:
             errors["time"] = "You cannot book a class that already started or finished."
             return errors
@@ -143,13 +201,26 @@ class ClassBookingManager(models.Manager):
             return errors
         return errors
 
+    def validate_user_cancel(self, user, gym_class):
+        errors = {}
+        booking = self.filter(user=user, gym_class=gym_class).first()
+        if booking is None:
+            errors["not_found"] = "You do not have a booking for this class."
+            return errors
+        now = timezone.now()
+        if gym_class.start_time <= now:
+            errors["start_time"] = "You cannot cancel a class that has already started."
+        return errors
+
+
+
 class AttendanceManager(models.Manager):
     def validate_attendance_submission(self, trainer, gym_class):
         errors = {}
         if gym_class.trainer != trainer:
             errors["trainer"] = "You are not allowed to take attendance for this class."
             return errors
-        now = datetime.now()
+        now = timezone.now()
         if now < gym_class.start_time:
             errors["time"] = "You can only take attendance at or after the class start time."
             return errors
@@ -261,6 +332,7 @@ class GymClass(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     class_type = models.CharField(max_length=45)
+    status = models.CharField(max_length=45, default="scheduled")
     objects = GymClassManager()
 
 
@@ -367,7 +439,7 @@ def create_trainer(user_id, postData):
 
     
 def membership_can_modify(membership):
-    now = datetime.now()
+    now = timezone.now()
     if membership.status not in ["pending", "active"]:
         return False
     if now < membership.start_date:
@@ -379,8 +451,12 @@ def membership_can_modify(membership):
 
 def create_membership_from_post(user, post_data):
     plan = MembershipPlan.objects.get(id=post_data["plan_id"])
-    start_date_value = datetime.fromisoformat(post_data["start_date"])
-    now = datetime.now()
+    raw_date = post_data["start_date"]
+    if "T" in raw_date:
+        start_date_value = datetime.strptime(raw_date, "%Y-%m-%dT%H:%M")
+    else:
+        start_date_value = datetime.strptime(raw_date, "%Y-%m-%d")
+    now = timezone.now()
     status = "pending" if start_date_value > now else "active"
     end_date_value = None
     remaining_sessions_value = None
@@ -405,8 +481,12 @@ def create_membership_from_post(user, post_data):
 
 def update_membership_from_post(membership, post_data):
     plan = MembershipPlan.objects.get(id=post_data["plan_id"])
-    start_date_value = datetime.fromisoformat(post_data["start_date"])
-    now = datetime.now()
+    raw_date = post_data["start_date"]
+    if "T" in raw_date:
+        start_date_value = datetime.strptime(raw_date, "%Y-%m-%dT%H:%M")
+    else:
+        start_date_value = datetime.strptime(raw_date, "%Y-%m-%d")
+    now = timezone.now()
     status = "pending" if start_date_value > now else "active"
     end_date_value = None
     remaining_sessions_value = membership.remaining_sessions
@@ -476,12 +556,12 @@ def get_trainer_classes_for_range(trainer, start, end):
 
 
 def get_upcoming_classes():
-    now = datetime.now()
+    now = timezone.now()
     return GymClass.objects.filter(start_time__gte=now).order_by("start_time")
 
 def create_class_booking_for_user(user, gym_class):
     membership = get_user_active_membership(user)
-    now = datetime.now()
+    now = timezone.now()
     if membership and membership.plan.plan_type == "sessions":
         if membership.remaining_sessions is not None:
             membership.remaining_sessions -= 1
@@ -522,7 +602,7 @@ def get_attendance_for_class(gym_class):
 
 
 def save_class_attendance(gym_class, attendance_dict):
-    now = datetime.now()
+    now = timezone.now()
     for user_id, status in attendance_dict.items():
         try:
             user = User.objects.get(id=user_id)
@@ -553,8 +633,17 @@ def get_membership_plan_by_id(plan_id):
 def create_gym_class_from_post(trainer, post_data):
     name = post_data["name"]
     description = post_data.get("description") or ""
-    start_time = datetime.fromisoformat(post_data["start_time"])
-    end_time = datetime.fromisoformat(post_data["end_time"])
+    raw_start = post_data["start_time"]
+    if "T" in raw_start:
+        start_time = datetime.strptime(raw_start, "%Y-%m-%dT%H:%M")
+    else:
+        start_time = datetime.strptime(raw_start, "%Y-%m-%d %H:%M")
+
+    raw_end = post_data["end_time"]
+    if "T" in raw_end:
+        end_time = datetime.strptime(raw_end, "%Y-%m-%dT%H:%M")
+    else:
+        end_time = datetime.strptime(raw_end, "%Y-%m-%d %H:%M")
     capacity = int(post_data["capacity"])
     class_type = post_data["class_type"]
     return GymClass.objects.create(
@@ -575,20 +664,7 @@ def get_gym_class_by_id(gym_class_id):
         return None
 
 
-def create_class_booking_for_user(user, gym_class):
-    membership = get_user_active_membership(user)
-    now = datetime.now()
-    if membership and membership.plan.plan_type == "sessions":
-        if membership.remaining_sessions is not None:
-            membership.remaining_sessions -= 1
-            membership.save()
-    booking = ClassBooking.objects.create(
-        user=user,
-        gym_class=gym_class,
-        booking_time=now,
-        status="booked",
-    )
-    return booking
+
 
 
 def create_membership_plan_from_post(post_data):
@@ -610,3 +686,170 @@ def create_membership_plan_from_post(post_data):
         plan_type=plan_type,
         sessions_count=sessions_count,
     )
+
+def get_user_dashboard_data(user):
+    now = timezone.now()
+    membership = get_user_active_membership(user)
+    today_classes = get_today_classes()
+    upcoming_bookings = ClassBooking.objects.filter(
+        user=user,
+        status="booked",
+        gym_class__start_time__gte=now,
+    ).select_related("gym_class").order_by("gym_class__start_time")[:3]
+    visits_this_month = Attendance.objects.filter(
+        user=user,
+        attendance_time__year=now.year,
+        attendance_time__month=now.month,
+        status="present",
+    ).count()
+    visits_limit = None
+    if membership and membership.plan.plan_type == "sessions" and membership.plan.sessions_count:
+        visits_limit = membership.plan.sessions_count
+    total_booked = ClassBooking.objects.filter(user=user, status="booked").count()
+    attendance_rate = None
+    if total_booked > 0:
+        total_present = Attendance.objects.filter(user=user, status="present").count()
+        attendance_rate = int(round((total_present * 100) / total_booked))
+    return {
+        "active_membership": membership,
+        "today_classes": today_classes,
+        "upcoming_bookings": upcoming_bookings,
+        "visits_this_month": visits_this_month,
+        "visits_limit": visits_limit,
+        "attendance_rate": attendance_rate,
+    }
+
+
+def get_weekly_schedule_data(current_user, reference_date=None):
+    if reference_date is None:
+        reference_date = date.today()
+
+    week_start = reference_date - timedelta(days=reference_date.weekday())
+
+    start_dt = datetime.combine(week_start, time.min)
+    start_dt = timezone.make_aware(start_dt, timezone.get_current_timezone())
+    end_dt = start_dt + timedelta(days=7)
+
+    classes_qs = GymClass.objects.filter(
+        start_time__gte=start_dt,
+        start_time__lt=end_dt
+    ).select_related("trainer")
+
+    bookings_qs = ClassBooking.objects.filter(
+        user=current_user,
+        gym_class__in=classes_qs
+    )
+
+    booked_class_ids = set(b.gym_class_id for b in bookings_qs)
+
+    schedule = {
+        "monday": [],
+        "tuesday": [],
+        "wednesday": [],
+        "thursday": [],
+        "friday": [],
+        "saturday": [],
+        "sunday": [],
+    }
+
+    day_map = [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+    ]
+
+    now = timezone.now()
+
+    for cls in classes_qs:
+        local_start = cls.start_time.astimezone(timezone.get_current_timezone())
+        weekday_index = local_start.weekday()
+        day_key = day_map[weekday_index]
+
+        spots_left = cls.capacity - cls.classbooking_set.count()
+        is_full = spots_left <= 0
+        has_started = cls.start_time <= now
+        is_booked = cls.id in booked_class_ids
+        status = getattr(cls, "status", "scheduled")
+        is_cancelled = status == "cancelled"
+
+        schedule[day_key].append(
+            {
+                "id": cls.id,
+                "name": cls.name,
+                "class_type": cls.class_type,
+                "trainer_name": cls.trainer.user.full_name if hasattr(cls.trainer, "user") else cls.trainer.name,
+                "start_time": cls.start_time,
+                "end_time": cls.end_time,
+                "spots_left": spots_left,
+                "is_full": is_full,
+                "has_started": has_started,
+                "is_booked": is_booked,
+                "status": status,
+                "is_cancelled": is_cancelled,
+            }
+        )
+
+    for key in schedule.keys():
+        schedule[key].sort(key=lambda x: x["start_time"])
+
+    return schedule, week_start
+
+
+
+def cancel_class(gym_class):
+    gym_class.status = "cancelled"
+    gym_class.save()
+    return gym_class
+
+
+def cancel_booking_for_user(user, gym_class):
+    booking = ClassBooking.objects.filter(user=user, gym_class=gym_class).first()
+    if booking is None:
+        return None
+
+    membership = get_user_active_membership(user)
+    if membership and membership.plan.plan_type == "sessions" and membership.remaining_sessions is not None:
+        membership.remaining_sessions += 1
+        membership.save()
+
+    booking.delete()
+    return booking
+
+
+def update_gym_class_from_post(gym_class, post_data):
+    name = post_data.get("name", gym_class.name)
+    description = post_data.get("description") or ""
+
+    raw_start = post_data.get("start_time")
+    if raw_start:
+        if "T" in raw_start:
+            start_time = datetime.strptime(raw_start, "%Y-%m-%dT%H:%M")
+        else:
+            start_time = datetime.strptime(raw_start, "%Y-%m-%d %H:%M")
+    else:
+        start_time = gym_class.start_time
+
+    raw_end = post_data.get("end_time")
+    if raw_end:
+        if "T" in raw_end:
+            end_time = datetime.strptime(raw_end, "%Y-%m-%dT%H:%M")
+        else:
+            end_time = datetime.strptime(raw_end, "%Y-%m-%d %H:%M")
+    else:
+        end_time = gym_class.end_time
+
+    capacity = int(post_data.get("capacity", gym_class.capacity))
+    class_type = post_data.get("class_type", gym_class.class_type)
+
+    gym_class.name = name
+    gym_class.description = description
+    gym_class.start_time = start_time
+    gym_class.end_time = end_time
+    gym_class.capacity = capacity
+    gym_class.class_type = class_type
+    gym_class.save()
+    return gym_class

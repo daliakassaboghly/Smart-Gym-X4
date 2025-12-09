@@ -1,56 +1,65 @@
+{% extends 'layout.html' %}
 {% load static %}
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'css/subscription.css' %}">
-<body>
+{% block title %}Subscription Confirmation{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/subscription.css' %}">
+
 <div class="container my-5">
     <div class="card shadow p-4">
         <h2 class="card-title text-center mb-4">Subscription Confirmation</h2>
+
         <div class="row g-4">
             <div class="col-md-4">
                 <div class="card p-3 h-100">
-                    <h5>Subscription Plan</h5>
-                    <ul class="list-unstyled mt-3 mb-3">
-                        {% for feature in plan.features %}
-                        <li>• {{ feature }}</li>
-                        {% endfor %}
-                    </ul>
-                    <p class="mt-auto"><strong>Start Date:</strong> {{ start_date }}</p>
+                    <h5 class="mb-2">{{ selected_plan.name }}</h5>
+                    <p class="mb-1">${{ selected_plan.price }}</p>
+                    <p class="mb-1">
+                        {% if selected_plan.plan_type == "time" %}
+                            {{ selected_plan.duration_days }} days access
+                        {% elif selected_plan.plan_type == "sessions" %}
+                            {{ selected_plan.sessions_count }} sessions
+                        {% endif %}
+                    </p>
+                    <p class="small text-muted mb-3">{{ selected_plan.description }}</p>
                 </div>
             </div>
+
             <div class="col-md-8">
                 <div class="card p-3 mb-3">
-                    <h5>Confirm Subscription</h5>
-                    <p>Please confirm your subscription by clicking the button below.</p>
-                    <form method="POST" action="{% url 'confirm_subscription' %}">
+                    <h5 class="mb-3">Confirm Subscription</h5>
+                    <p class="mb-3">Review your plan, choose your start date, and confirm your membership.</p>
+
+                    <form method="post" action="{% url 'membership_confirm_post' %}">
                         {% csrf_token %}
-                        <button type="submit" class="btn btn-outline-primary">Confirm Subscription</button>
-                    </form>
-                </div>
+
+                        <div class="mb-3">
+                            <label for="plan_id" class="form-label">Membership plan</label>
+                            <select id="plan_id" name="plan_id" class="form-select">
+                                {% for plan in plans %}
+                                    <option value="{{ plan.id }}"
+                                        {% if selected_plan and plan.id == selected_plan.id %}selected{% endif %}>
+                                        {{ plan.name }} - ${{ plan.price }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="start_date" class="form-label">Start date and time</label>
+                            <input
+                                type="datetime-local"
+                                id="start_date"
+                                name="start_date"
+                                class="form-control"
+                                value="{% if form_data.start_date %}{{ form_data.start_date }}{% else %}{{ default_start }}{% endif %}">
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">Confirm Subscription</button>
                     </form>
                 </div>
             </div>
         </div>
     </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
-<style>
-    body {
-    background-color: #f8f9fa;
-    font-family: Arial, sans-serif;
-}
-.card {
-    border-radius: 10px;
-    border: 1px solid #dee2e6;
-}
-.card h5 {
-    font-weight: 600;
-}
-ul li {
-    margin-bottom: 8px;
-}
-.btn {
-    min-width: 120px;
-}
-</style>
+{% endblock %}

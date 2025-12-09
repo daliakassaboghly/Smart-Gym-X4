@@ -12,32 +12,54 @@
 </head>
 
 <body>
-    <nav class="navbar navbar-expand-lg navbar-light bg-white sticky-top shadow-sm">
-        <div class="container">
-            <a class="navbar-brand fw-bold fs-4" href="/">
-                <img src="{% static 'img/logo-smart-gym.jpeg' %}" alt="logo-smart-gym" width="150">
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+<nav class="navbar navbar-expand-lg navbar-light bg-white sticky-top shadow-sm">
+    <div class="container">
+        <a class="navbar-brand fw-bold fs-4" href="{% url 'home' %}">
+            <img src="{% static 'img/logo-smart-gym.jpeg' %}" alt="logo-smart-gym" width="150">
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
                 aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link active" aria-current="page" href="/">Home</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/about/">About us</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/contact/">Contact</a>
-                    </li>
-                </ul>
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'home' %}">Home</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/about/">About us</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'contact' %}">Contact</a>
+                </li>
+
                 {% if 'user_id' in request.session %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'dashboard' %}">Dashboard</a>
+                    </li>
+
+                    {% if request.session.role == 'client' %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'membership_plans' %}">Membership</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'classes_list' %}">Classes</a>
+                        </li>
+                    {% elif request.session.role == 'coach' %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'trainer_classes_calendar' %}">My Classes</a>
+                        </li>
+                    {% endif %}
+                {% endif %}
+            </ul>
+
+            {% if 'user_id' in request.session %}
                 <div class="dropdown ms-lg-3">
                     <button class="btn btn-outline-info dropdown-toggle" type="button" id="userDropdown"
-                        data-bs-toggle="dropdown" aria-expanded="false"><i
-                            class="bi bi-person-circle me-2"></i></button>
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-person-circle me-2"></i>
+                    </button>
                     <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
                         <li>
                             <a class="dropdown-item d-flex align-items-center" href="{% url 'profile' %}">
@@ -56,14 +78,14 @@
                         </li>
                     </ul>
                 </div>
-                {% else %}
+            {% else %}
                 <a class="btn btn-outline-info ms-lg-3" href="{% url 'login' %}">
                     <i class="bi bi-person-circle me-2"></i> Login / Register
                 </a>
-                {% endif %}
-            </div>
+            {% endif %}
         </div>
-    </nav>
+    </div>
+</nav>
 
     <script src="{% static 'js/jquery-3.6.4.min.js' %}"></script>
     <script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
@@ -81,6 +103,20 @@
             </p>
         </div>
     </footer>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+{% if messages %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    {% for message in messages %}
+    Swal.fire({
+        icon: '{% if "success" in message.tags %}success{% elif "warning" in message.tags %}warning{% else %}error{% endif %}',
+        title: '{% if "success" in message.tags %}Success{% else %}Notice{% endif %}',
+        text: '{{ message|escapejs }}'
+    });
+    {% endfor %}
+});
+</script>
+{% endif %}
 
 </body>
 
