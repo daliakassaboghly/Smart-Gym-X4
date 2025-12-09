@@ -1,0 +1,77 @@
+{% load static %}
+<body>
+<div class="container my-5">
+    <div class="attendance-card">
+        <h5 class="mb-3 fw-bold">
+            Today – {{ class_time }} {{ class_name }} ({{ booked }} booked)
+        </h5>
+        <p class="text-muted">Coach: {{ coach_name }}</p>
+        <div class="d-flex justify-content-between mb-4">
+            <button id="markAllBtn" class="btn btn-light btn-big">Mark All Present</button>
+            <button class="btn btn-light btn-big">Manual Mode</button>
+        </div>
+        {% for student in students %}
+        <div class="row align-items-center student-row" data-id="{{ student.id }}">
+            <div class="col-4 fw-semibold">
+                {{ student.name }}
+            </div>
+            <div class="col-8 d-flex gap-2">
+                <button class="btn btn-present w-50 status-btn" data-status="present">Present</button>
+                <button class="btn btn-absent w-50 status-btn" data-status="absent">Absent</button>
+            </div>
+        </div>
+        {% endfor %}
+        <div class="text-center mt-4">
+            <button class="btn btn-primary btn-big w-100">Save Attendance</button>
+        </div>
+
+    </div>
+
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    document.querySelectorAll('.status-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const row = btn.closest('.student-row');
+            row.querySelectorAll('.status-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        });
+    });
+    document.getElementById('markAllBtn').addEventListener('click', () => {
+        document.querySelectorAll('.student-row').forEach(row => {
+            const presentBtn = row.querySelector('[data-status="present"]');
+            row.querySelectorAll('.status-btn').forEach(b => b.classList.remove('active'));
+            presentBtn.classList.add('active');
+        });
+    });
+</script>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+    body {
+        background: #f7f7f7;
+    }
+    .attendance-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 25px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    }
+    .btn-present {
+        background: #c5f6c7 !important;
+        color: #0f5132;
+    }
+    .btn-absent {
+        background: #f8cccc !important;
+        color: #842029;
+    }
+    .btn-big {
+        padding: 10px 20px;
+        font-size: 15px;
+        font-weight: 600;
+    }
+    .student-row {
+        border-bottom: 1px solid #eee;
+        padding: 10px 0;
+    }
+</style>
+</body>
