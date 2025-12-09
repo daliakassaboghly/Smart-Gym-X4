@@ -385,6 +385,25 @@ class Attendance(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     objects = AttendanceManager()
 
+class ClassReview(models.Model):
+    RATING_CHOICES = [(i, str(i)) for i in range(1, 6)]
+
+    reviewer = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reviews_given')
+    reviewee = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reviews_received')
+    
+    gym_class = models.ForeignKey('GymClass', on_delete=models.CASCADE)
+    
+    rating = models.PositiveSmallIntegerField(choices=RATING_CHOICES)
+    comment = models.TextField(blank=True)
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        unique_together = ('reviewer', 'gym_class')
+        ordering = ['-created_at']
+    
+    def __str__(self):
+        return f"{self.reviewer} → {self.reviewee} ({self.rating}★)"
 
 
 def register_validator(postData):
