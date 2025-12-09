@@ -37,6 +37,13 @@ class MembershipManager(models.Manager):
             errors["start_date"] = "Invalid start date format."
             return errors
         now = timezone.now()
+
+        if timezone.is_naive(start_date_value):
+            start_date_value = timezone.make_aware(
+                start_date_value,
+                timezone.get_current_timezone()
+            )
+
         if start_date_value < now:
             errors["start_date"] = "Start date must be in the future or now."
         existing = self.filter(user=user, status__in=["pending", "active"])
@@ -68,6 +75,13 @@ class MembershipManager(models.Manager):
             errors["start_date"] = "Invalid start date format."
             return errors
         now = timezone.now()
+
+        if timezone.is_naive(start_date_value):
+            start_date_value = timezone.make_aware(
+                start_date_value,
+                timezone.get_current_timezone()
+            )
+
         if start_date_value < now:
             errors["start_date"] = "Start date must be in the future or now."
         if not membership_can_modify(membership):
@@ -111,6 +125,16 @@ class GymClassManager(models.Manager):
         except ValueError:
             errors["end_time"] = "Invalid end time format."
             return errors
+        
+        if timezone.is_naive(start_time_value):
+            start_time_value = timezone.make_aware(
+                start_time_value, timezone.get_current_timezone()
+            )
+
+        if timezone.is_naive(end_time_value):
+            end_time_value = timezone.make_aware(
+                end_time_value, timezone.get_current_timezone()
+            )
         try:
             capacity_value = int(post_data["capacity"])
         except ValueError:
@@ -457,6 +481,13 @@ def create_membership_from_post(user, post_data):
     else:
         start_date_value = datetime.strptime(raw_date, "%Y-%m-%d")
     now = timezone.now()
+
+    if timezone.is_naive(start_date_value):
+        start_date_value = timezone.make_aware(
+            start_date_value,
+            timezone.get_current_timezone()
+        )
+
     status = "pending" if start_date_value > now else "active"
     end_date_value = None
     remaining_sessions_value = None
@@ -487,7 +518,15 @@ def update_membership_from_post(membership, post_data):
     else:
         start_date_value = datetime.strptime(raw_date, "%Y-%m-%d")
     now = timezone.now()
+
+    if timezone.is_naive(start_date_value):
+        start_date_value = timezone.make_aware(
+            start_date_value,
+            timezone.get_current_timezone()
+        )
+
     status = "pending" if start_date_value > now else "active"
+
     end_date_value = None
     remaining_sessions_value = membership.remaining_sessions
     if plan.plan_type == "time":
@@ -543,6 +582,14 @@ def get_today_classes():
     today = date.today()
     start = datetime.combine(today, time.min)
     end = datetime.combine(today, time.max)
+    start = timezone.make_aware(
+        datetime.combine(today, time.min),
+        timezone.get_current_timezone()
+    )
+    end = timezone.make_aware(
+        datetime.combine(today, time.max),
+        timezone.get_current_timezone()
+    )
     return GymClass.objects.filter(start_time__range=(start, end))
 
 
@@ -644,6 +691,16 @@ def create_gym_class_from_post(trainer, post_data):
         end_time = datetime.strptime(raw_end, "%Y-%m-%dT%H:%M")
     else:
         end_time = datetime.strptime(raw_end, "%Y-%m-%d %H:%M")
+
+    if timezone.is_naive(start_time):
+        start_time = timezone.make_aware(
+            start_time, timezone.get_current_timezone()
+        )
+
+    if timezone.is_naive(end_time):
+        end_time = timezone.make_aware(
+            end_time, timezone.get_current_timezone()
+        )
     capacity = int(post_data["capacity"])
     class_type = post_data["class_type"]
     return GymClass.objects.create(
@@ -833,6 +890,8 @@ def update_gym_class_from_post(gym_class, post_data):
     else:
         start_time = gym_class.start_time
 
+
+
     raw_end = post_data.get("end_time")
     if raw_end:
         if "T" in raw_end:
@@ -841,6 +900,17 @@ def update_gym_class_from_post(gym_class, post_data):
             end_time = datetime.strptime(raw_end, "%Y-%m-%d %H:%M")
     else:
         end_time = gym_class.end_time
+
+
+    if timezone.is_naive(start_time):
+        start_time = timezone.make_aware(
+            start_time, timezone.get_current_timezone()
+        )
+
+    if timezone.is_naive(end_time):
+        end_time = timezone.make_aware(
+            end_time, timezone.get_current_timezone()
+        )
 
     capacity = int(post_data.get("capacity", gym_class.capacity))
     class_type = post_data.get("class_type", gym_class.class_type)

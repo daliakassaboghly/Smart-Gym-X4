@@ -280,7 +280,11 @@ def trainer_classes_calendar_view(request):
     week_start = base_date - timedelta(days=base_date.weekday())
     week_end = week_start + timedelta(days=6)
 
-    start = datetime.combine(week_start, time.min)
+    start = timezone.make_aware(
+        datetime.combine(week_start, time.min),
+        timezone.get_current_timezone()
+    )
+
     end = start + timedelta(days=7)
 
     classes = models.get_trainer_classes_for_range(trainer, start, end)
