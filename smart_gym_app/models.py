@@ -4,7 +4,10 @@ from datetime import datetime, timedelta, date, time
 from django.utils import timezone
 from decimal import Decimal
 from django.db.models import Case, When, IntegerField
+from django.db.models import Sum
 from django.db import transaction, IntegrityError
+from django.utils.crypto import get_random_string
+
 
 import re
 
@@ -308,6 +311,7 @@ class User(models.Model):
     role = models.CharField(max_length=100, default="member")
     phone = models.CharField(max_length=20)
     avatar = models.ImageField(upload_to='avatars/', null=True, blank=True)
+    status = models.CharField(max_length=20, default="active")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -342,6 +346,7 @@ class Trainer(models.Model):
     user = models.ForeignKey(User, on_delete=models.DO_NOTHING)
     specialization = models.CharField(max_length=100, null=True, blank=True)
     bio = models.TextField(null=True, blank=True)
+    status = models.CharField(max_length=45, default="pending")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -420,10 +425,11 @@ def create_user(postData):
         email=postData['email'],
         password_hash=password_hash,
         role=postData.get('role', 'client'),
-        phone=postData.get('phone', '')
+        phone=postData.get('phone', ''),
+        status="active",
     )
     if user.role == 'coach':
-        Trainer.objects.create(user=user, specialization='', bio='')
+        Trainer.objects.create(user=user, specialization='', bio='',status="pending")
     return user
 
 def authenticate_user(email, password):
@@ -457,7 +463,8 @@ def create_trainer(user_id, postData):
     trainer = Trainer.objects.create(
         user=user,
         specialization=postData.get('specialization', ''),
-        bio=postData.get('bio', '')
+        bio=postData.get('bio', ''),
+        status="pending"
     )
     return trainer
 
@@ -923,3 +930,445 @@ def update_gym_class_from_post(gym_class, post_data):
     gym_class.class_type = class_type
     gym_class.save()
     return gym_class
+
+
+
+def get_admin_dashboard_data():
+    now = timezone.now()
+    today = now.date()
+    seven_days = today + timedelta(days=7)
+
+    active_clients_qs = Membership.objects.filter(
+        user__role="client",
+        status__in=["pending", "active"]
+    ).values("user").distinct()
+    active_clients_count = active_clients_qs.count()
+
+    active_coaches_count = Trainer.objects.count()
+
+    new_members_qs = Membership.objects.filter(
+        created_at__year=today.year,
+        created_at__month=today.month
+    ).values("user").distinct()
+    new_members_count = new_members_qs.count()
+
+    monthly_revenue_value = Membership.objects.filter(
+        created_at__year=today.year,
+        created_at__month=today.month
+    ).aggregate(total=Sum("plan__price"))["total"]
+    if monthly_revenue_value is None:
+        monthly_revenue_value = Decimal("0.00")
+
+    bookings_today = ClassBooking.objects.filter(
+        status="booked",
+        gym_class__start_time__date=today
+    ).count()
+
+    classes_today = GymClass.objects.filter(
+        start_time__date=today
+    ).count()
+
+    active_memberships_qs = Membership.objects.filter(
+        status__in=["pending", "active"]
+    ).select_related("plan")
+
+    total_active_memberships = active_memberships_qs.count()
+    plan_counts = {}
+    for m in active_memberships_qs:
+        if m.plan is None:
+            continue
+        plan_name = m.plan.name
+        if plan_name in plan_counts:
+            plan_counts[plan_name] += 1
+        else:
+            plan_counts[plan_name] = 1
+
+    plan_stats = []
+    for name, count in plan_counts.items():
+        if total_active_memberships > 0:
+            percentage = int(round((count * 100.0) / float(total_active_memberships)))
+        else:
+            percentage = 0
+        plan_stats.append(
+            {
+                "plan_name": name,
+                "count": count,
+                "percentage": percentage,
+            }
+        )
+
+    ending_qs = Membership.objects.filter(
+        status="active",
+        end_date__isnull=False,
+        end_date__date__gte=today,
+        end_date__date__lte=seven_days,
+    ).select_related("user", "plan")
+
+    memberships_ending_soon = []
+    for m in ending_qs:
+        expiry_date = m.end_date.date()
+        days_left = (expiry_date - today).days
+        memberships_ending_soon.append(
+            {
+                "client_name": m.user.full_name,
+                "plan_name": m.plan.name if m.plan else "",
+                "expiry_date": m.end_date,
+                "days_left": days_left,
+            }
+        )
+
+    return {
+        "active_clients_count": active_clients_count,
+        "active_coaches_count": active_coaches_count,
+        "new_members_count": new_members_count,
+        "monthly_revenue": monthly_revenue_value,
+        "bookings_today": bookings_today,
+        "classes_today": classes_today,
+        "plan_stats": plan_stats,
+        "memberships_ending_soon": memberships_ending_soon,
+    }
+
+
+def get_admin_coaches_list():
+    return Trainer.objects.select_related("user").annotate(
+        status_order=Case(
+            When(status="pending", then=0),
+            When(status="active", then=1),
+            When(status="inactive", then=2),
+            default=3,
+            output_field=IntegerField(),
+        )
+    ).order_by("status_order", "-created_at")
+
+
+def get_admin_clients_list():
+    clients_qs = User.objects.filter(role="client").order_by("id")
+    clients = []
+    for u in clients_qs:
+        membership = get_latest_membership_for_user(u)
+        if membership and membership.plan:
+            plan_name = membership.plan.name
+            plan_id = membership.plan.id
+            membership_status = membership.status
+        elif membership:
+            plan_name = None
+            plan_id = None
+            membership_status = membership.status
+        else:
+            plan_name = None
+            plan_id = None
+            membership_status = "no_membership"
+        clients.append(
+            {
+                "id": u.id,
+                "full_name": u.full_name,
+                "email": u.email,
+                "phone": u.phone,
+                "plan_name": plan_name,
+                "plan_id": plan_id,
+                "membership_status": membership_status,
+                "client_status": u.status,
+            }
+        )
+    return clients
+
+
+def validate_admin_client_post(post_data, user_instance=None):
+    errors = {}
+
+    full_name = (post_data.get("full_name") or "").strip()
+    email = (post_data.get("email") or "").strip().lower()
+    phone = (post_data.get("phone") or "").strip()
+    plan_id = post_data.get("plan_id") or ""
+    membership_status = post_data.get("membership_status") or ""
+    client_status = (post_data.get("client_status") or "").strip()
+    start_date_raw = (post_data.get("start_date") or "").strip()
+
+    if not full_name:
+        errors["full_name"] = "Full name is required."
+
+    if not email:
+        errors["email"] = "Email is required."
+    else:
+        qs = User.objects.filter(email=email)
+        if user_instance is not None:
+            qs = qs.exclude(id=user_instance.id)
+        if qs.exists():
+            errors["email"] = "Email is already in use."
+
+    if not phone:
+        errors["phone"] = "Phone is required."
+
+    if client_status and client_status not in ["active", "inactive"]:
+        errors["client_status"] = "Invalid client status."
+
+    if membership_status and membership_status not in ["cancelled", "no_membership"]:
+        errors["membership_status"] = "Invalid membership status."
+
+
+    if plan_id:
+        try:
+            int(plan_id)
+        except ValueError:
+            errors["plan_id"] = "Invalid membership plan."
+            return errors
+        if not MembershipPlan.objects.filter(id=plan_id).exists():
+            errors["plan_id"] = "Selected membership plan does not exist."
+        if not start_date_raw:
+            errors["start_date"] = "Start date is required when a membership plan is selected."
+        else:
+            try:
+                if "T" in start_date_raw:
+                    datetime.strptime(start_date_raw, "%Y-%m-%dT%H:%M")
+                else:
+                    datetime.strptime(start_date_raw, "%Y-%m-%d")
+            except ValueError:
+                errors["start_date"] = "Invalid start date format."
+    else:
+        if start_date_raw:
+            errors["start_date"] = "Start date cannot be set without a membership plan."
+
+    return errors
+
+def create_admin_client_from_post(post_data):
+    full_name = (post_data.get("full_name") or "").strip()
+    email = (post_data.get("email") or "").strip().lower()
+    phone = (post_data.get("phone") or "").strip()
+    plan_id = post_data.get("plan_id") or ""
+    membership_status = post_data.get("membership_status") or ""
+    client_status = (post_data.get("client_status") or "").strip() or "active"
+
+    if client_status not in ["active", "inactive"]:
+        client_status = "active"
+
+    raw_password = post_data.get("password")
+    if not raw_password:
+        raw_password = get_random_string(16)
+
+    password_hash = make_password(raw_password)
+
+    user = User.objects.create(
+        full_name=full_name,
+        email=email,
+        password_hash=password_hash,
+        role="client",
+        phone=phone,
+        status=client_status,
+    )
+
+    if plan_id:
+        plan = MembershipPlan.objects.get(id=plan_id)
+        start_raw = (post_data.get("start_date") or "").strip()
+        now = timezone.now()
+        if start_raw:
+            if "T" in start_raw:
+                start_date = datetime.strptime(start_raw, "%Y-%m-%dT%H:%M")
+            else:
+                start_date = datetime.strptime(start_raw, "%Y-%m-%d")
+            if timezone.is_naive(start_date):
+                start_date = timezone.make_aware(start_date, timezone.get_current_timezone())
+        else:
+            start_date = now
+
+        if membership_status == "cancelled":
+            status = "cancelled"
+        else:
+            status = "pending" if start_date > now else "active"
+
+        end_date_value = None
+        remaining_sessions_value = None
+        if plan.plan_type == "time":
+            if plan.duration_days is not None:
+                end_date_value = start_date + timedelta(days=plan.duration_days)
+        if plan.plan_type == "sessions":
+            if plan.sessions_count is not None:
+                remaining_sessions_value = plan.sessions_count
+
+        Membership.objects.create(
+            user=user,
+            plan=plan,
+            start_date=start_date,
+            end_date=end_date_value,
+            status=status,
+            remaining_sessions=remaining_sessions_value,
+        )
+
+    return user
+
+
+def update_admin_client_from_post(user, post_data):
+    full_name = (post_data.get("full_name") or "").strip()
+    email = (post_data.get("email") or "").strip().lower()
+    phone = (post_data.get("phone") or "").strip()
+    plan_id = post_data.get("plan_id") or ""
+    membership_status = post_data.get("membership_status") or ""
+    client_status = (post_data.get("client_status") or "").strip()
+    start_raw = (post_data.get("start_date") or "").strip()
+
+    if full_name:
+        user.full_name = full_name
+    if email:
+        user.email = email
+    user.phone = phone
+    if client_status in ["active", "inactive"]:
+        user.status = client_status
+    user.save()
+
+    membership = Membership.objects.filter(user=user).order_by("-start_date").first()
+    now = timezone.now()
+
+    if not plan_id and not membership_status and not start_raw:
+        return user
+
+    if plan_id:
+        plan = MembershipPlan.objects.get(id=plan_id)
+        if start_raw:
+            if "T" in start_raw:
+                start_date = datetime.strptime(start_raw, "%Y-%m-%dT%H:%M")
+            else:
+                start_date = datetime.strptime(start_raw, "%Y-%m-%d")
+            if timezone.is_naive(start_date):
+                start_date = timezone.make_aware(start_date, timezone.get_current_timezone())
+        else:
+            start_date = now
+
+        if membership is None:
+            membership = Membership(user=user, plan=plan)
+        else:
+            membership.plan = plan
+
+        membership.start_date = start_date
+
+        if membership_status == "cancelled":
+            status = "cancelled"
+        else:
+            status = "pending" if start_date > now else "active"
+
+        membership.status = status
+
+        end_date_value = None
+        remaining_sessions_value = None
+        if plan.plan_type == "time":
+            if plan.duration_days is not None:
+                end_date_value = start_date + timedelta(days=plan.duration_days)
+        if plan.plan_type == "sessions":
+            if plan.sessions_count is not None:
+                remaining_sessions_value = plan.sessions_count
+
+        membership.end_date = end_date_value
+        membership.remaining_sessions = remaining_sessions_value
+        membership.save()
+    else:
+        if membership and membership_status == "cancelled":
+            membership.status = "cancelled"
+            membership.save()
+
+    return user
+
+
+def get_trainer_by_id(trainer_id):
+    try:
+        return Trainer.objects.select_related("user").get(id=trainer_id)
+    except Trainer.DoesNotExist:
+        return None
+
+
+def validate_admin_coach_post(post_data, trainer=None):
+    errors = {}
+
+    full_name = (post_data.get("full_name") or "").strip()
+    email = (post_data.get("email") or "").strip().lower()
+    phone = (post_data.get("phone") or "").strip()
+    status_value = (post_data.get("status") or "").strip() or "pending"
+
+    if not full_name:
+        errors["full_name"] = "Full name is required."
+
+    if not email:
+        errors["email"] = "Email is required."
+    else:
+        qs = User.objects.filter(email=email)
+        if trainer is not None and trainer.user_id:
+            qs = qs.exclude(id=trainer.user_id)
+        if qs.exists():
+            errors["email"] = "Email is already in use."
+
+    if not phone:
+        errors["phone"] = "Phone is required."
+
+    if status_value not in ["pending", "active", "inactive"]:
+        errors["status"] = "Invalid status."
+
+    return errors
+
+
+
+def create_admin_coach_from_post(post_data):
+    full_name = (post_data.get("full_name") or "").strip()
+    email = (post_data.get("email") or "").strip().lower()
+    phone = (post_data.get("phone") or "").strip()
+    specialization = (post_data.get("specialization") or "").strip()
+    bio = (post_data.get("bio") or "").strip()
+    status_value = (post_data.get("status") or "").strip() or "active"
+
+    if status_value not in ["pending", "active", "inactive"]:
+        status_value = "active"
+
+    raw_password = post_data.get("password")
+    if not raw_password:
+        raw_password = get_random_string(16)
+
+    password_hash = make_password(raw_password)
+
+    user = User.objects.create(
+        full_name=full_name,
+        email=email,
+        password_hash=password_hash,
+        role="coach",
+        phone=phone
+    )
+
+    trainer = Trainer.objects.create(
+        user=user,
+        specialization=specialization,
+        bio=bio,
+        status=status_value
+    )
+
+    return trainer
+
+def update_admin_coach_from_post(trainer, post_data):
+    full_name = (post_data.get("full_name") or "").strip()
+    email = (post_data.get("email") or "").strip().lower()
+    phone = (post_data.get("phone") or "").strip()
+    specialization = (post_data.get("specialization") or "").strip()
+    bio = (post_data.get("bio") or "").strip()
+    status_value = (post_data.get("status") or "").strip() or trainer.status
+
+    if status_value not in ["pending", "active", "inactive"]:
+        status_value = trainer.status
+
+    user = trainer.user
+    if full_name:
+        user.full_name = full_name
+    if email:
+        user.email = email
+    user.phone = phone
+    user.save()
+
+    trainer.specialization = specialization
+    trainer.bio = bio
+    trainer.status = status_value
+    trainer.save()
+
+    return trainer
+
+def get_client_by_id(client_id):
+    try:
+        return User.objects.get(id=client_id, role="client")
+    except User.DoesNotExist:
+        return None
+    
+def get_latest_membership_for_user(user):
+    return Membership.objects.filter(user=user).order_by("-start_date").first()
+

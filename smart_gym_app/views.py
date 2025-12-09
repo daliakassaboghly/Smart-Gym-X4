@@ -558,8 +558,8 @@ def validate_email_api(request):
     
     return JsonResponse({'error': 'Invalid request method'}, status=405)
 
-def dashboard_page(request):
-    return render(request, "admin_dashboard.html")
+#def dashboard_page(request):
+#    return render(request, "admin_dashboard.html")
 
 
 def profile_view(request):
@@ -755,3 +755,89 @@ def trainer_cancel_class_post(request):
     models.cancel_class(gym_class)
     messages.success(request, "Class cancelled successfully.")
     return redirect("trainer_classes_calendar")
+
+
+
+def admin_dashboard_view(request):
+    current_user = models.get_logged_user(request)
+    if not current_user or current_user.role != "admin":
+        return redirect("home")
+
+    dashboard_data = models.get_admin_dashboard_data()
+    coaches = models.get_admin_coaches_list()
+    clients = models.get_admin_clients_list()
+    membership_plans = models.get_all_membership_plans()
+
+    section = request.GET.get("section", "dashboard")
+
+    context = {
+        "dashboard_data": dashboard_data,
+        "coaches": coaches,
+        "clients": clients,
+        "membership_plans": membership_plans,
+        "section": section,
+    }
+    return render(request, "admin_dashboard.html", context)
+
+def admin_coach_save_post(request):
+    if request.method != "POST":
+        return redirect(reverse("admin_dashboard") + "?section=coaches")
+
+    current_user = models.get_logged_user(request)
+    if not current_user or current_user.role != "admin":
+        messages.error(request, "You are not allowed to access admin page.")
+        return redirect("dashboard")
+
+    coach_id = request.POST.get("coach_id")
+    trainer = models.get_trainer_by_id(coach_id) if coach_id else None
+
+    errors = models.validate_admin_coach_post(request.POST, trainer=trainer)
+    if errors:
+        for msg in errors.values():
+            messages.error(request, msg)
+        return redirect(reverse("admin_dashboard") + "?section=coaches")
+
+    if trainer:
+        models.update_admin_coach_from_post(trainer, request.POST)
+        messages.success(request, "Coach updated successfully.")
+    else:
+        models.create_admin_coach_from_post(request.POST)
+        messages.success(request, "Coach created successfully.")
+
+    return redirect(reverse("admin_dashboard") + "?section=coaches")
+
+
+def admin_client_save(request):
+    current_user = models.get_logged_user(request)
+    if not current_user or current_user.role != "admin":
+        return redirect("home")
+
+    if request.method != "POST":
+        return redirect(reverse("admin_dashboard") + "?section=clients")
+
+    client_id = request.POST.get("client_id") or ""
+    if client_id:
+        client = models.get_client_by_id(client_id)
+        if client is None:
+            messages.error(request, "Client not found.")
+            return redirect(reverse("admin_dashboard") + "?section=clients")
+
+        errors = models.validate_admin_client_post(request.POST, user_instance=client)
+        if errors:
+            for msg in errors.values():
+                messages.error(request, msg)
+            return redirect(reverse("admin_dashboard") + "?section=clients")
+
+        models.update_admin_client_from_post(client, request.POST)
+        messages.success(request, "Client updated successfully.")
+    else:
+        errors = models.validate_admin_client_post(request.POST, user_instance=None)
+        if errors:
+            for msg in errors.values():
+                messages.error(request, msg)
+            return redirect(reverse("admin_dashboard") + "?section=clients")
+
+        models.create_admin_client_from_post(request.POST)
+        messages.success(request, "Client created successfully.")
+
+    return redirect(reverse("admin_dashboard") + "?section=clients")
