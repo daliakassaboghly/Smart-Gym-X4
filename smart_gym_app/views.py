@@ -462,6 +462,14 @@ Message:
 
     return render(request, 'contact_page.html', {'form': form})
 
+def trainers_list_view(request):
+    trainers = models.Trainer.objects.all().select_related('user')
+    
+    context = {
+        'trainers': trainers,
+    }
+    return render(request, 'trainers_list.html', context)
+
 def trainer_attendance_get(request, gym_class_id):
     if "user_id" not in request.session:
         return redirect("login")
