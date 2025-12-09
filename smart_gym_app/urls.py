@@ -13,6 +13,7 @@ urlpatterns = [
     path("membership/cancel/",views.cancel_membership_post,name="cancel_membership_post"),
 
     path("classes/",views.classes_list_view,name="classes_list"),
+    path('classes/trainer/<int:trainer_id>/', views.classes_list_view, name='trainer_classes'),
     path("classes/book/",views.class_booking_post,name="class_booking_post"),
     path("classes/book/cancel/", views.class_booking_cancel_post, name="class_booking_cancel_post"),
 

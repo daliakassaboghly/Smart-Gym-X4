@@ -63,63 +63,35 @@ $(document).ready(function () {
         `);
     }
 
-    $(document).on('submit', '#login-form', function (e) {
+    $(document).on('submit', '#login-form, #register-form', function (e) {
         e.preventDefault();
-        $.ajax({
-            url: '/login/',
-            type: 'POST',
-            data: $(this).serialize() + '&action=login',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            success: function (response) {
-                if (response.success) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Welcome back!',
-                        text: response.message,
-                        timer: 1500,
-                        showConfirmButton: false
-                    }).then(() => {
-                        updateNavbar(response.user);
-                        window.location.href = '/';
-                    });
-                } else {
-                    Swal.fire('Error', response.message || 'Invalid credentials', 'error');
-                }
-            },
-            error: function () {
-                Swal.fire('Error', 'Something went wrong. Please try again.', 'error');
-            }
-        });
-    });
+        const action = $(this).find('input[name="action"]').val() || 
+                      (this.id === 'login-form' ? 'login' : 'register');
 
-    $(document).on('submit', '#register-form', function (e) {
-        e.preventDefault();
         $.ajax({
             url: '/login/',
             type: 'POST',
-            data: $(this).serialize() + '&action=register',
+            data: $(this).serialize() + '&action=' + action,
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            success: function (response) {
-                if (response.success) {
+            success: function (res) {
+                if (res.success) {
                     Swal.fire({
                         icon: 'success',
-                        title: 'Account Created!',
-                        text: response.message,
+                        title: action === 'login' ? 'Welcome back!' : 'Account Created!',
+                        text: res.message,
                         timer: 1500,
                         showConfirmButton: false
                     }).then(() => {
-                        updateNavbar(response.user);
+                        updateNavbar(res.user);
                         window.location.href = '/';
                     });
                 } else {
-                    const errors = Array.isArray(response.errors) 
-                        ? response.errors.join('<br>') 
-                        : 'Please check your information';
-                    Swal.fire('Error', errors, 'error');
+                    const msg = res.errors ? res.errors.join('<br>') : res.message;
+                    Swal.fire('Error', msg, 'error');
                 }
             },
             error: function () {
-                Swal.fire('Error', 'Registration failed. Please try again.', 'error');
+                Swal.fire('Error', 'Something went wrong!', 'error');
             }
         });
     });

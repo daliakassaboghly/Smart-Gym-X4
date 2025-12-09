@@ -1,26 +1,105 @@
+.trainers-slider {
+    overflow: hidden;
+    padding: 20px 0;
+}
+
+.trainers-container {
+    display: flex;
+    gap: 30px;
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    padding: 20px 10px;
+    scrollbar-width: thin;
+    scrollbar-color: #0A6EFE #f1f1f1;
+}
+
+.trainers-container::-webkit-scrollbar {
+    height: 10px;
+}
+
+.trainers-container::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 10px;
+}
+
+.trainers-container::-webkit-scrollbar-thumb {
+    background: #0A6EFE;
+    border-radius: 10px;
+}
+
+.trainers-container::-webkit-scrollbar-thumb:hover {
+    background: #0056b3;
+}
+
+.trainer-avatar {
+    width: 100px !important;
+    height: 100px !important;
+    object-fit: cover;
+    border: 4px solid white;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+}
+
 .trainer-card {
+    min-width: 300px;
+    max-width: 320px;
+    background: white;
+    border-radius: 20px;
+    padding: 30px 20px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
     transition: all 0.4s ease;
-    border-radius: 20px !important;
 }
 
 .trainer-card:hover {
-    transform: translateY(-12px);
-    box-shadow: 0 20px 40px rgba(10, 110, 254, 0.15) !important;
+    transform: translateY(-15px);
+    box-shadow: 0 25px 50px rgba(10,110,254,0.2);
 }
 
-.card-body {
-    background: linear-gradient(135deg, #f8f9ff 0%, #ffffff 100%);
+.trainer-img {
+    height: 150px;
+    overflow: hidden;
+}
+
+.trainer-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.4s ease;
+}
+
+.trainer-card:hover .trainer-img img {
+    transform: scale(1.1);
+}
+
+.trainer-info {
+    padding: 24px;
+}
+
+.trainer-info h4 {
+    font-size: 1.4rem;
+    margin-bottom: 8px;
 }
 
 .btn-primary {
     background: linear-gradient(135deg, #0A6EFE, #0056b3);
     border: none;
+    padding: 14px;
     font-weight: 600;
-    padding: 12px 20px;
     border-radius: 50px;
+    transition: all 0.3s;
 }
 
 .btn-primary:hover {
     background: linear-gradient(135deg, #0056b3, #0A6EFE);
     transform: translateY(-3px);
+    box-shadow: 0 10px 20px rgba(10,110,254,0.3);
+}
+
+@media (max-width: 768px) {
+    .trainer-card {
+        min-width: 280px;
+    }
+    .trainers-container {
+        padding: 20px 5px;
+    }
 }

@@ -78,7 +78,7 @@ def auth_view(request):
                 request.session['user_id'] = user.id
                 request.session['role'] = user.role
                 if user.role == 'coach':
-                    return redirect('coach_setup')
+                    return redirect('home')
                 return redirect('home')
                 pending_plan_id = request.session.pop('pending_membership_plan_id', None)
                 if pending_plan_id and user.role == "client":
@@ -323,11 +323,26 @@ def trainer_create_class_post(request):
     return redirect("trainer_classes_calendar")
 
 
-def classes_list_view(request):
+def classes_list_view(request, trainer_id=None):
     if "user_id" not in request.session:
         return redirect("login")
 
     current_user = models.get_current_user(request.session["user_id"])
+
+    context = {}
+
+    if trainer_id:
+        try:
+            trainer = models.Trainer.objects.select_related('user').get(id=trainer_id)
+            classes = models.GymClass.objects.filter(trainer=trainer).order_by('start_time')
+            context['trainer_filter'] = trainer.user.full_name
+            context['preselected_trainer'] = trainer.user.full_name
+            context['filtered_trainer_id'] = trainer_id 
+        except models.Trainer.DoesNotExist:
+            messages.error(request, "Trainer not found.")
+            return redirect('trainers_list')
+    else:
+        classes = models.get_upcoming_classes()
 
     week_start_str = request.GET.get("week_start")
     if week_start_str:
@@ -337,7 +352,6 @@ def classes_list_view(request):
             reference_date = date.today()
     else:
         reference_date = date.today()
-
 
     schedule, week_start = models.get_weekly_schedule_data(current_user, reference_date)
 
@@ -354,7 +368,7 @@ def classes_list_view(request):
     active_membership = models.get_user_active_membership(current_user)
     can_book = current_user.role == "client" and active_membership is not None
 
-    context = {
+    context.update({
         "current_user": current_user,
         "week_start": week_start,
         "prev_week_start": prev_week_start,
@@ -369,7 +383,9 @@ def classes_list_view(request):
         "class_types": sorted(class_types_set),
         "trainers": sorted(trainers_set),
         "can_book": can_book,
-    }
+        "classes": classes,
+        "preselected_trainer": context.get('preselected_trainer'),
+    })
 
     return render(request, "classes_list.html", context)
 

@@ -14,63 +14,59 @@
         Meet Our Professional Trainers
     </h2>
 
-    <div class="row g-5">
-        {% for trainer in trainers %}
-        <div class="col-lg-6 col-xl-4">
-            <div class="card trainer-card h-100 border-0 shadow-sm overflow-hidden rounded-4">
-                <div class="row g-0">
-                    <div class="col-md-5">
-                        {% if trainer.user.avatar %}
-                            <img src="{{ trainer.user.avatar.url }}" class="img-fluid h-100 w-100" style="object-fit: cover;" alt="{{ trainer.user.full_name }}">
-                        {% else %}
-                            <img src="{% static 'img/default-trainer.jpg' %}" class="img-fluid h-100 w-100" style="object-fit: cover;" alt="Trainer">
-                        {% endif %}
-                    </div>
-                    <div class="col-md-7">
-                        <div class="card-body d-flex flex-column p-4">
-                            <h4 class="card-title fw-bold text-primary mb-1">
-                                {{ trainer.user.full_name }}
-                            </h4>
-                            <p class="text-success fw-semibold mb-2">
-                                <i class="bi bi-award me-2"></i>{{ trainer.specialization|default:"Certified Trainer" }}
-                            </p>
+    <div class="trainers-slider">
+        <div class="trainers-container">
+            {% for trainer in trainers %}
+            <div class="trainer-card">
+                <div class="text-center mb-3">
+                    {% if trainer.user.avatar %}
+                    <img src="{{ trainer.user.avatar.url }}" class="trainer-avatar rounded-circle shadow-sm"
+                        alt="{{ trainer.user.full_name }}">
+                    {% else %}
+                    <img src="{% static 'img/default-trainer.jpg' %}" class="trainer-avatar rounded-circle shadow-sm"
+                        alt="Trainer">
+                    {% endif %}
+                </div>
 
-                            <div class="mb-3">
-                                <div class="d-flex align-items-center mb-2">
-                                    <div class="text-warning">
-                                        {% for i in "12345"|make_list %}
-                                            <i class="bi bi-star-fill{% if forloop.counter > 4 %} text-muted opacity-50{% endif %}"></i>
-                                        {% endfor %}
-                                    </div>
-                                    <span class="ms-2 fw-semibold">5.0</span>
-                                    <span class="text-muted small ms-1">(128 reviews)</span>
-                                </div>
-                                <p class="text-muted small">
-                                    <i class="bi bi-clock-history me-1"></i>
-                                    {{ trainer.user.created_at|timesince }} on SmartGym
-                                </p>
-                            </div>
+                <div class="trainer-info">
+                    <h4 class="fw-bold text-primary text-center mb-2">
+                        {{ trainer.user.full_name }}
+                    </h4>
+                    <p class="text-success text-center mb-3">
+                        <i class="bi bi-award me-2"></i>{{ trainer.specialization|default:"Certified Trainer" }}
+                    </p>
 
-                            <p class="text-muted flex-grow-1">
-                                {{ trainer.bio|default:"Passionate fitness coach dedicated to helping you achieve your goals."|truncatewords:20 }}
-                            </p>
-
-                            <div class="mt-auto">
-                                <a href="{% url 'coach_schedule' %}" class="btn btn-primary w-100 rounded-pill shadow-sm">
-                                    <i class="bi bi-calendar-week me-2"></i>View Schedule
-                                </a>
-                            </div>
+                    <div class="text-center mb-3">
+                        <div class="text-warning d-inline-flex align-items-center">
+                            <i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i
+                                class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i
+                                class="bi bi-star-fill"></i>
                         </div>
+                        <span class="ms-2 fw-bold">5.0</span>
+                        <span class="text-muted small ms-1">(128)</span>
                     </div>
+
+                    <p class="text-muted small text-center mb-4">
+                        <i class="bi bi-clock-history me-1"></i>
+                        {{ trainer.user.created_at|timesince }} on SmartGym
+                    </p>
+
+                    <p class="text-muted text-center mb-4 px-3">
+                        {{ trainer.bio|default:"No bio available yet."|truncatewords:15 }}
+                    </p>
+                    <a href="{% url 'trainer_classes' trainer.id %}"
+                        class="btn btn-primary w-100 rounded-pill shadow-sm">
+                        <i class="bi bi-calendar-week me-2"></i>View Schedule
+                    </a>
                 </div>
             </div>
+            {% empty %}
+            <div class="text-center py-5 w-100">
+                <i class="bi bi-people display-1 text-muted"></i>
+                <p class="mt-3 fs-4 text-muted">No trainers available yet</p>
+            </div>
+            {% endfor %}
         </div>
-        {% empty %}
-        <div class="col-12 text-center py-5">
-            <i class="bi bi-people display-1 text-muted"></i>
-            <p class="mt-3 text-muted fs-4">No trainers available yet.</p>
-        </div>
-        {% endfor %}
     </div>
 </div>
 {% endblock %}
