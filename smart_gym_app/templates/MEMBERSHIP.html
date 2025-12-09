@@ -20,10 +20,10 @@
             {% for plan in plans %}
             <div class="plan-box">
                 <h3>{{plan.name}}</h3>
-                <p>${{plan.price}}</p>
-                <small>{{plan.description|truncatewords:4}}</small><br>
+                <div class="price">${{plan.price}}</div>
+                <div class="description">{{plan.description|truncatewords:10}}</div>
                 <form method="get" action="{% url 'membership_confirm_get' plan.id %}">
-                    <button type="submit">Join</button>
+                    <button type="submit" class="join-btn">Join</button>
                 </form>
             </div>
             {% endfor %}
