@@ -27,13 +27,6 @@
                 <li class="nav-item">
                     <a class="nav-link" href="{% url 'home' %}">Home</a>
                 </li>
-                <li class="nav-item">
-                    <a class="nav-link" href="/about/">About us</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" href="{% url 'contact' %}">Contact</a>
-                </li>
-
                 {% if 'user_id' in request.session %}
                     <li class="nav-item">
                         <a class="nav-link" href="{% url 'dashboard' %}">Dashboard</a>
@@ -52,6 +45,12 @@
                         </li>
                     {% endif %}
                 {% endif %}
+                   <li class="nav-item">
+                    <a class="nav-link" href="/about/">About us</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'contact' %}">Contact</a>
+                </li>
             </ul>
 
             {% if 'user_id' in request.session %}
