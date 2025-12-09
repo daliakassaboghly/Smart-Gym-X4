@@ -22,9 +22,9 @@
                 <h3>{{plan.name}}</h3>
                 <p>${{plan.price}}</p>
                 <small>{{plan.description|truncatewords:4}}</small><br>
-                 <form method="get" action="{% url 'membership_confirm_get' plan.id %}">
-            <button type="submit">Join</button>
-        </form>
+                <form method="get" action="{% url 'membership_confirm_get' plan.id %}">
+                    <button type="submit">Join</button>
+                </form>
             </div>
             {% endfor %}
         </div>
@@ -62,7 +62,11 @@
             <button>Meet Our Trainers</button>
         </a>
         {% else %}
-        <a href="{% url 'login' %}?tab=register">
+        <a href="{% if 'user_id' in request.session %}
+            {% url 'trainers_list' %}
+         {% else %}
+            {% url 'login' %}?tab=register
+         {% endif %}" class="btn-link">
             <button>Meet Our Trainers</button>
         </a>
         {% endif %}
