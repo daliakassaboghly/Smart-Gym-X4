@@ -1,6 +1,6 @@
 import json
 from django.http import JsonResponse
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib import messages
 from datetime import datetime, timedelta, date, time
 from django.utils import timezone
@@ -865,3 +865,47 @@ def admin_client_save(request):
         messages.success(request, "Client created successfully.")
 
     return redirect(reverse("admin_dashboard") + "?section=clients")
+
+
+def review_class_view(request, gym_class_id):
+    if 'user_id' not in request.session:
+        return redirect('login')
+    
+    current_user = models.get_current_user(request.session['user_id'])
+    gym_class = get_object_or_404(models.GymClass, id=gym_class_id)
+    
+    attendance = models.Attendance.objects.filter(
+        user=current_user, 
+        gym_class=gym_class, 
+        status='present'
+    ).first()
+    
+    if not attendance:
+        messages.error(request, "You didn't attend this class.")
+        return redirect('dashboard')
+    
+    if models.ClassReview.objects.filter(reviewer=current_user, gym_class=gym_class).exists():
+        messages.info(request, "You already reviewed this class.")
+        return redirect('dashboard')
+    
+    trainer = gym_class.trainer.user
+    
+    if request.method == 'POST':
+        rating = request.POST.get('rating')
+        comment = request.POST.get('comment', '')
+        
+        models.ClassReview.objects.create(
+            reviewer=current_user,
+            reviewee=trainer,
+            gym_class=gym_class,
+            rating=rating,
+            comment=comment
+        )
+        messages.success(request, "Thank you! Your review has been submitted.")
+        return redirect('dashboard')
+    
+    context = {
+        'gym_class': gym_class,
+        'trainer': trainer,
+    }
+    return render(request, 'review_class.html', context)
