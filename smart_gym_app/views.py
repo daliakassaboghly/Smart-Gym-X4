@@ -8,7 +8,9 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.core.mail import send_mail, BadHeaderError
 from .forms import CoachProfileForm, ContactForm, ProfileUpdateForm
+from django.contrib.auth.decorators import login_required
 from .utils.email_validator import EmailValidator
+from django.db.models import Avg, Count
 import requests
 from smart_gym_project import settings
 from . import models
@@ -328,29 +330,22 @@ def classes_list_view(request, trainer_id=None):
         return redirect("login")
 
     current_user = models.get_current_user(request.session["user_id"])
-    
+
     context = {}
-    classes = None
-    
+
     if trainer_id:
         try:
             trainer = models.Trainer.objects.select_related('user').get(id=trainer_id)
             classes = models.GymClass.objects.filter(trainer=trainer).order_by('start_time')
             context['trainer_filter'] = trainer.user.full_name
             context['preselected_trainer'] = trainer.user.full_name
-            context['filtered_trainer_id'] = trainer_id
-            
-            trainer_rating = models.ClassReview.get_average_rating_for_trainer(trainer.user)
-            trainer_reviews_count = models.ClassReview.get_reviews_count_for_trainer(trainer.user)
-            context['trainer_rating'] = trainer_rating
-            context['trainer_reviews_count'] = trainer_reviews_count
-            
+            context['filtered_trainer_id'] = trainer_id 
         except models.Trainer.DoesNotExist:
             messages.error(request, "Trainer not found.")
             return redirect('trainers_list')
     else:
         classes = models.get_upcoming_classes()
-    
+
     week_start_str = request.GET.get("week_start")
     if week_start_str:
         try:
@@ -359,103 +354,42 @@ def classes_list_view(request, trainer_id=None):
             reference_date = date.today()
     else:
         reference_date = date.today()
-    
+
     schedule, week_start = models.get_weekly_schedule_data(current_user, reference_date)
-    
+
     prev_week_start = week_start - timedelta(days=7)
     next_week_start = week_start + timedelta(days=7)
-    
+
     class_types_set = set()
     trainers_set = set()
-    
-    all_class_ids = []
-    
     for day_classes in schedule.values():
         for cls in day_classes:
             class_types_set.add(cls["class_type"])
             trainers_set.add(cls["trainer_name"])
-            all_class_ids.append(cls["id"])
-    
-    user_reviews = {}
-    if current_user and hasattr(current_user, 'id'):
-        reviews = models.ClassReview.objects.filter(
-            reviewer=current_user,
-            gym_class_id__in=all_class_ids
-        ).values('gym_class_id', 'rating', 'comment')
-        
-        for review in reviews:
-            user_reviews[review['gym_class_id']] = {
-                'rating': review['rating'],
-                'comment': review['comment']
-            }
-    
-    class_ratings = {}
-    from django.db.models import Avg, Count
-    
-    ratings_data = models.ClassReview.objects.filter(
-        gym_class_id__in=all_class_ids
-    ).values('gym_class_id').annotate(
-        avg_rating=Avg('rating'),
-        review_count=Count('id')
-    )
-    
-    for item in ratings_data:
-        class_ratings[item['gym_class_id']] = {
-            'avg_rating': round(item['avg_rating'], 1) if item['avg_rating'] else 0.0,
-            'count': item['review_count']
-        }
-    
+
     active_membership = models.get_user_active_membership(current_user)
     can_book = current_user.role == "client" and active_membership is not None
-    
-    all_trainers = models.Trainer.objects.select_related('user').all()
-    trainer_ratings_summary = {}
-    
-    ratings_data = models.ClassReview.objects.filter(
-        reviewee__in=[trainer.user for trainer in all_trainers]
-    ).values('reviewee').annotate(
-        avg_rating=Avg('rating'),
-        review_count=Count('id')
-    )
-    
-    ratings_dict = {
-        item['reviewee']: {
-            'avg_rating': round(item['avg_rating'], 1) if item['avg_rating'] else 0.0,
-            'count': item['review_count']
-        }
-        for item in ratings_data
-    }
-    
-    for trainer in all_trainers:
-        trainer_ratings_summary[trainer.id] = ratings_dict.get(trainer.user_id, {
-            'avg_rating': 0.0,
-            'count': 0
-        })
-    
+
     context.update({
         "current_user": current_user,
         "week_start": week_start,
         "prev_week_start": prev_week_start,
         "next_week_start": next_week_start,
-        "monday_classes": schedule.get("monday", []),
-        "tuesday_classes": schedule.get("tuesday", []),
-        "wednesday_classes": schedule.get("wednesday", []),
-        "thursday_classes": schedule.get("thursday", []),
-        "friday_classes": schedule.get("friday", []),
-        "saturday_classes": schedule.get("saturday", []),
-        "sunday_classes": schedule.get("sunday", []),
+        "monday_classes": schedule["monday"],
+        "tuesday_classes": schedule["tuesday"],
+        "wednesday_classes": schedule["wednesday"],
+        "thursday_classes": schedule["thursday"],
+        "friday_classes": schedule["friday"],
+        "saturday_classes": schedule["saturday"],
+        "sunday_classes": schedule["sunday"],
         "class_types": sorted(class_types_set),
         "trainers": sorted(trainers_set),
         "can_book": can_book,
         "classes": classes,
-        "preselected_trainer": context.get('preselected_trainer', ''),
-        "user_reviews": user_reviews,
-        "class_ratings": class_ratings,
-        "trainer_ratings_summary": trainer_ratings_summary,
+        "preselected_trainer": context.get('preselected_trainer'),
     })
-    
-    return render(request, "classes_list.html", context)
 
+    return render(request, "classes_list.html", context)
 
 
 def class_booking_post(request):
@@ -546,11 +480,28 @@ Message:
     return render(request, 'contact_page.html', {'form': form})
 
 def trainers_list_view(request):
-    trainers = models.Trainer.objects.all().select_related('user')
+    from django.db.models import Avg, Count
     
-    context = {
-        'trainers': trainers,
-    }
+    trainers = models.Trainer.objects.select_related('user').all()
+    
+    for trainer in trainers:
+        trainer_with_stats = models.Trainer.objects.filter(
+            id=trainer.id
+        ).annotate(
+            avg_rating=Avg('reviews__rating'),
+            reviews_count=Count('reviews')
+        ).first()
+        
+        if trainer_with_stats.avg_rating:
+            trainer.avg_rating = round(float(trainer_with_stats.avg_rating), 1)
+        else:
+            trainer.avg_rating = 0.0
+            
+        trainer.reviews_count = trainer_with_stats.reviews_count or 0
+        
+        print(f"{trainer.user.full_name}: {trainer.avg_rating} ({trainer.reviews_count})")
+    
+    context = {'trainers': trainers}
     return render(request, 'trainers_list.html', context)
 
 def trainer_attendance_get(request, gym_class_id):
@@ -932,3 +883,83 @@ def admin_client_save(request):
         messages.success(request, "Client created successfully.")
 
     return redirect(reverse("admin_dashboard") + "?section=clients")
+
+
+def rate_trainer(request, trainer_id):
+    if 'user_id' not in request.session:
+        messages.error(request, "Please login to rate a trainer.")
+        return redirect('login') 
+    
+    try:
+        user_id = request.session['user_id']
+        current_user = models.get_current_user(user_id)
+        
+        if not current_user:
+            messages.error(request, "User not found. Please login again.")
+            del request.session['user_id']
+            return redirect('login')
+            
+    except Exception as e:
+        messages.error(request, f"Error: {str(e)}")
+        return redirect('login')
+    
+    trainer = get_object_or_404(models.Trainer, id=trainer_id)
+    
+    try:
+        existing_review = models.TrainerReview.objects.filter(
+            trainer=trainer, 
+            user=current_user
+        ).first()
+        
+        if existing_review and request.method != 'POST':
+            messages.info(request, f"You already rated this trainer: {existing_review.rating} stars")
+            context = {
+                'trainer': trainer,
+                'existing_rating': existing_review.rating,
+                'existing_comment': existing_review.comment
+            }
+            return render(request, "rate_trainer.html", context)
+            
+    except Exception as e:
+        messages.error(request, f"Error checking existing review: {str(e)}")
+    
+    if request.method == "POST":
+        rating = request.POST.get("rating")
+        comment = request.POST.get("comment", "").strip()
+        
+        if not rating:
+            messages.error(request, "Please select a rating.")
+        elif not rating.isdigit():
+            messages.error(request, "Invalid rating value.")
+        elif int(rating) < 1 or int(rating) > 5:
+            messages.error(request, "Rating must be between 1 and 5.")
+        else:
+            try:
+                existing_review = models.TrainerReview.objects.filter(
+                    trainer=trainer, 
+                    user=current_user
+                ).first()
+                
+                if existing_review:
+                    existing_review.rating = int(rating)
+                    existing_review.comment = comment
+                    existing_review.save()
+                    messages.success(request, "Your rating has been updated!")
+                else:
+                    models.TrainerReview.objects.create(
+                        trainer=trainer,
+                        user=current_user,
+                        rating=int(rating),
+                        comment=comment
+                    )
+                    messages.success(request, "Thank you! Your review has been submitted.")
+                
+                return redirect('trainers_list')
+                
+            except Exception as e:
+                messages.error(request, f"Error saving review: {str(e)}")
+    
+    context = {
+        'trainer': trainer,
+    }
+    return render(request, "rate_trainer.html", context)

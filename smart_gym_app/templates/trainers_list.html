@@ -37,13 +37,17 @@
                     </p>
 
                     <div class="text-center mb-3">
-                        <div class="text-warning d-inline-flex align-items-center">
-                            <i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i
-                                class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i
-                                class="bi bi-star-fill"></i>
+                        <div class="star-display mb-2">
+                            <div class="star-rating">
+                                <i class="bi bi-star-fill"></i>
+                            </div>
+                            <span class="rating-number">{{ trainer.avg_rating }}</span>
+                            <span class="reviews-count ms-1">({{ trainer.reviews_count }} reviews)</span>
                         </div>
-                        <span class="ms-2 fw-bold">5.0</span>
-                        <span class="text-muted small ms-1">(128)</span>
+                        
+                        <a href="{% url 'rate_trainer' trainer.id %}" class="btn btn-warning btn-sm mt-1">
+                            <i class="bi bi-star-fill me-1"></i> Rate this Trainer
+                        </a>
                     </div>
 
                     <p class="text-muted small text-center mb-4">

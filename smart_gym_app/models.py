@@ -384,38 +384,16 @@ class Attendance(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     objects = AttendanceManager()
 
-class ClassReview(models.Model):
-    RATING_CHOICES = [(i, str(i)) for i in range(1, 6)]
-
-    reviewer = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reviews_given')
-    reviewee = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reviews_received')
-    
-    gym_class = models.ForeignKey('GymClass', on_delete=models.CASCADE)
-    
-    rating = models.PositiveSmallIntegerField(choices=RATING_CHOICES)
-    comment = models.TextField(blank=True)
-    
+class TrainerReview(models.Model):
+    trainer = models.ForeignKey(Trainer, on_delete=models.CASCADE, related_name='reviews')
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    rating = models.PositiveSmallIntegerField(choices=[(i, str(i)) for i in range(1, 6)])
+    comment = models.TextField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
-    
-    class Meta:
-        unique_together = ('reviewer', 'gym_class')
-        ordering = ['-created_at']
-    
-    @classmethod
-    def get_reviews_for_trainer(cls, trainer_user):
-        return cls.objects.filter(reviewee=trainer_user)
-    
-    @classmethod
-    def get_average_rating_for_trainer(cls, trainer_user):
-        result = cls.objects.filter(reviewee=trainer_user).aggregate(
-            avg_rating=Avg('rating')
-        )
-        return round(result['avg_rating'], 1) if result['avg_rating'] else 0.0
-    
-    @classmethod
-    def get_reviews_count_for_trainer(cls, trainer_user):
-        return cls.objects.filter(reviewee=trainer_user).count()
 
+    class Meta:
+        unique_together = ('trainer', 'user')
+        ordering = ['-created_at']
 
 def register_validator(postData):
     errors = {}
