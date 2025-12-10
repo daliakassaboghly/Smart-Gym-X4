@@ -1,5 +1,6 @@
 {% extends "layout.html" %}
 {% load static %}
+{% load tz %}
 
 {% block title %}My Classes{% endblock %}
 
@@ -106,12 +107,13 @@
                 <div class="card shadow-sm class-item-card mb-3">
 <div class="card-body d-flex justify-content-between align-items-center">
     <div>
-        <div class="small text-muted">
-            {{ c.start_time|date:"D, M d" }}
-        </div>
-        <div class="fw-semibold">
-            {{ c.start_time|date:"g:i A" }} – {{ c.end_time|date:"g:i A" }}
-        </div>
+    <div class="small text-muted">
+        {{ c.start_time|timezone:"Asia/Jerusalem"|date:"D, M d" }}
+    </div>
+    <div class="fw-semibold">
+        {{ c.start_time|timezone:"Asia/Jerusalem"|date:"g:i A" }} – {{ c.end_time|timezone:"Asia/Jerusalem"|date:"g:i A" }}
+    </div>
+
         <div class="mt-1">
             <span class="fw-semibold">
                 {{ c.name }}
@@ -151,8 +153,15 @@
                         Cancel
                     </button>
                 </form>
+                {% if c.start_time <= now %}
+                    <a href="{% url 'trainer_attendance_get' c.id %}"
+                       class="btn btn-cyan btn-sm">
+                        Take attendance
+                    </a>
+                {% endif %}
             </div>
         {% endif %}
+
     </div>
 </div>
 
