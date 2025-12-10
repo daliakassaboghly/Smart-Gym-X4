@@ -20,11 +20,11 @@
             {% for plan in plans %}
             <div class="plan-box">
                 <h3>{{plan.name}}</h3>
-                <p>${{plan.price}}</p>
-                <small>{{plan.description|truncatewords:4}}</small><br>
-                 <form method="get" action="{% url 'membership_confirm_get' plan.id %}">
-            <button type="submit">Join</button>
-        </form>
+                <div class="price">${{plan.price}}</div>
+                <div class="description">{{plan.description|truncatewords:10}}</div>
+                <form method="get" action="{% url 'membership_confirm_get' plan.id %}">
+                    <button type="submit" class="join-btn">Join</button>
+                </form>
             </div>
             {% endfor %}
         </div>
@@ -59,10 +59,6 @@
          {% else %}
             {% url 'login' %}?tab=register
          {% endif %}" class="btn-link">
-            <button>Meet Our Trainers</button>
-        </a>
-        {% else %}
-        <a href="{% url 'login' %}?tab=register">
             <button>Meet Our Trainers</button>
         </a>
         {% endif %}

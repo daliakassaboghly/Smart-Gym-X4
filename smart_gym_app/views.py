@@ -1,6 +1,6 @@
 import json
 from django.http import JsonResponse
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib import messages
 from datetime import datetime, timedelta, date, time
 from django.utils import timezone
@@ -8,7 +8,9 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.core.mail import send_mail, BadHeaderError
 from .forms import CoachProfileForm, ContactForm, ProfileUpdateForm
+from django.contrib.auth.decorators import login_required
 from .utils.email_validator import EmailValidator
+from django.db.models import Avg, Count
 import requests
 from smart_gym_project import settings
 from . import models
@@ -81,7 +83,7 @@ def auth_view(request):
                 request.session['user_id'] = user.id
                 request.session['role'] = user.role
                 if user.role == 'coach':
-                    return redirect('coach_setup')
+                    return redirect('home')
                 return redirect('home')
                 pending_plan_id = request.session.pop('pending_membership_plan_id', None)
                 if pending_plan_id and user.role == "client":
@@ -329,11 +331,26 @@ def trainer_create_class_post(request):
     return redirect("trainer_classes_calendar")
 
 
-def classes_list_view(request):
+def classes_list_view(request, trainer_id=None):
     if "user_id" not in request.session:
         return redirect("login")
 
     current_user = models.get_current_user(request.session["user_id"])
+
+    context = {}
+
+    if trainer_id:
+        try:
+            trainer = models.Trainer.objects.select_related('user').get(id=trainer_id)
+            classes = models.GymClass.objects.filter(trainer=trainer).order_by('start_time')
+            context['trainer_filter'] = trainer.user.full_name
+            context['preselected_trainer'] = trainer.user.full_name
+            context['filtered_trainer_id'] = trainer_id 
+        except models.Trainer.DoesNotExist:
+            messages.error(request, "Trainer not found.")
+            return redirect('trainers_list')
+    else:
+        classes = models.get_upcoming_classes()
 
     week_start_str = request.GET.get("week_start")
     if week_start_str:
@@ -343,7 +360,6 @@ def classes_list_view(request):
             reference_date = date.today()
     else:
         reference_date = date.today()
-
 
     schedule, week_start = models.get_weekly_schedule_data(current_user, reference_date)
 
@@ -360,7 +376,7 @@ def classes_list_view(request):
     active_membership = models.get_user_active_membership(current_user)
     can_book = current_user.role == "client" and active_membership is not None
 
-    context = {
+    context.update({
         "current_user": current_user,
         "week_start": week_start,
         "prev_week_start": prev_week_start,
@@ -375,10 +391,11 @@ def classes_list_view(request):
         "class_types": sorted(class_types_set),
         "trainers": sorted(trainers_set),
         "can_book": can_book,
-    }
+        "classes": classes,
+        "preselected_trainer": context.get('preselected_trainer'),
+    })
 
     return render(request, "classes_list.html", context)
-
 
 
 def class_booking_post(request):
@@ -467,6 +484,31 @@ Message:
         form = ContactForm()
 
     return render(request, 'contact_page.html', {'form': form})
+
+def trainers_list_view(request):
+    from django.db.models import Avg, Count
+    
+    trainers = models.Trainer.objects.select_related('user').all()
+    
+    for trainer in trainers:
+        trainer_with_stats = models.Trainer.objects.filter(
+            id=trainer.id
+        ).annotate(
+            avg_rating=Avg('reviews__rating'),
+            reviews_count=Count('reviews')
+        ).first()
+        
+        if trainer_with_stats.avg_rating:
+            trainer.avg_rating = round(float(trainer_with_stats.avg_rating), 1)
+        else:
+            trainer.avg_rating = 0.0
+            
+        trainer.reviews_count = trainer_with_stats.reviews_count or 0
+        
+        print(f"{trainer.user.full_name}: {trainer.avg_rating} ({trainer.reviews_count})")
+    
+    context = {'trainers': trainers}
+    return render(request, 'trainers_list.html', context)
 
 def trainer_attendance_get(request, gym_class_id):
     if "user_id" not in request.session:
@@ -896,6 +938,89 @@ def admin_client_save(request):
     return redirect(reverse("admin_dashboard") + "?section=clients")
 
 
+def admin_cancel_class_post(request, gym_class_id):
+    current_user = models.get_logged_user(request)
+    if not current_user or current_user.role != "admin":
+        return redirect("home")
+
+    if request.method != "POST":
+        return redirect(reverse("admin_dashboard") + "?section=bookings")
+
+    gym_class = models.get_gym_class_by_id(gym_class_id)
+    errors = models.validate_admin_cancel_class(gym_class)
+    if errors:
+        for msg in errors.values():
+            messages.error(request, msg)
+        return redirect(reverse("admin_dashboard") + "?section=bookings")
+
+    models.cancel_class(gym_class)
+    messages.success(request, "Class cancelled successfully.")
+    return redirect(reverse("admin_dashboard") + "?section=bookings")
+
+
+def admin_cancel_booking_post(request, booking_id):
+    current_user = models.get_logged_user(request)
+    if not current_user or current_user.role != "admin":
+        return redirect("home")
+
+    if request.method != "POST":
+        return redirect(reverse("admin_dashboard") + "?section=bookings")
+
+    booking = models.get_booking_by_id(booking_id)
+    errors = models.validate_admin_booking_cancel(booking)
+    if errors:
+        for msg in errors.values():
+            messages.error(request, msg)
+        return redirect(reverse("admin_dashboard") + "?section=bookings")
+
+    if booking:
+        models.cancel_booking_for_user(booking.user, booking.gym_class)
+        messages.success(request, "Booking cancelled successfully.")
+
+    return redirect(reverse("admin_dashboard") + "?section=bookings")
+
+
+
+def admin_membership_plan_save(request):
+    current_user = models.get_logged_user(request)
+    if not current_user or current_user.role != "admin":
+        return redirect("home")
+
+    if request.method != "POST":
+        return redirect(reverse("admin_dashboard") + "?section=plans")
+
+    plan_id = request.POST.get("plan_id") or ""
+
+    if plan_id:
+        plan = models.get_membership_plan_by_id(plan_id)
+        if plan is None:
+            messages.error(request, "Membership plan not found.")
+            return redirect(reverse("admin_dashboard") + "?section=plans")
+
+        errors = models.validate_admin_membership_plan_post(request.POST, plan_instance=plan)
+        if errors:
+            for msg in errors.values():
+                messages.error(request, msg)
+            return redirect(reverse("admin_dashboard") + "?section=plans")
+
+        models.update_admin_membership_plan_from_post(plan, request.POST)
+        messages.success(request, "Membership plan updated successfully.")
+    else:
+        errors = models.validate_admin_membership_plan_post(request.POST, plan_instance=None)
+        if errors:
+            for msg in errors.values():
+                messages.error(request, msg)
+            return redirect(reverse("admin_dashboard") + "?section=plans")
+
+        models.create_admin_membership_plan_from_post(request.POST)
+        messages.success(request, "Membership plan created successfully.")
+
+    return redirect(reverse("admin_dashboard") + "?section=plans")
+
+
+
+
+
 
 def admin_cancel_class_post(request, gym_class_id):
     current_user = models.get_logged_user(request)
@@ -978,3 +1103,83 @@ def admin_membership_plan_save(request):
 
 
 
+
+
+def rate_trainer(request, trainer_id):
+    if 'user_id' not in request.session:
+        messages.error(request, "Please login to rate a trainer.")
+        return redirect('login') 
+    
+    try:
+        user_id = request.session['user_id']
+        current_user = models.get_current_user(user_id)
+        
+        if not current_user:
+            messages.error(request, "User not found. Please login again.")
+            del request.session['user_id']
+            return redirect('login')
+            
+    except Exception as e:
+        messages.error(request, f"Error: {str(e)}")
+        return redirect('login')
+    
+    trainer = get_object_or_404(models.Trainer, id=trainer_id)
+    
+    try:
+        existing_review = models.TrainerReview.objects.filter(
+            trainer=trainer, 
+            user=current_user
+        ).first()
+        
+        if existing_review and request.method != 'POST':
+            messages.info(request, f"You already rated this trainer: {existing_review.rating} stars")
+            context = {
+                'trainer': trainer,
+                'existing_rating': existing_review.rating,
+                'existing_comment': existing_review.comment
+            }
+            return render(request, "rate_trainer.html", context)
+            
+    except Exception as e:
+        messages.error(request, f"Error checking existing review: {str(e)}")
+    
+    if request.method == "POST":
+        rating = request.POST.get("rating")
+        comment = request.POST.get("comment", "").strip()
+        
+        if not rating:
+            messages.error(request, "Please select a rating.")
+        elif not rating.isdigit():
+            messages.error(request, "Invalid rating value.")
+        elif int(rating) < 1 or int(rating) > 5:
+            messages.error(request, "Rating must be between 1 and 5.")
+        else:
+            try:
+                existing_review = models.TrainerReview.objects.filter(
+                    trainer=trainer, 
+                    user=current_user
+                ).first()
+                
+                if existing_review:
+                    existing_review.rating = int(rating)
+                    existing_review.comment = comment
+                    existing_review.save()
+                    messages.success(request, "Your rating has been updated!")
+                else:
+                    models.TrainerReview.objects.create(
+                        trainer=trainer,
+                        user=current_user,
+                        rating=int(rating),
+                        comment=comment
+                    )
+                    messages.success(request, "Thank you! Your review has been submitted.")
+                
+                return redirect('trainers_list')
+                
+            except Exception as e:
+                messages.error(request, f"Error saving review: {str(e)}")
+    
+    context = {
+        'trainer': trainer,
+    }
+    return render(request, "rate_trainer.html", context)

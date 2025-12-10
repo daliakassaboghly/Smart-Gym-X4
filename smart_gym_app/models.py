@@ -10,8 +10,10 @@ from django.db import transaction, IntegrityError
 from django.utils.crypto import get_random_string
 import pytz
 import re
+from django.db.models import Avg
 
 LOCAL_TZ = pytz.timezone("Asia/Jerusalem")
+
 
 
 class UserManager(models.Manager):
@@ -388,7 +390,16 @@ class Attendance(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     objects = AttendanceManager()
 
+class TrainerReview(models.Model):
+    trainer = models.ForeignKey(Trainer, on_delete=models.CASCADE, related_name='reviews')
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    rating = models.PositiveSmallIntegerField(choices=[(i, str(i)) for i in range(1, 6)])
+    comment = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        unique_together = ('trainer', 'user')
+        ordering = ['-created_at']
 
 def register_validator(postData):
     errors = {}
