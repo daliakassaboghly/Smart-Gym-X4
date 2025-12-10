@@ -958,26 +958,7 @@ def admin_cancel_class_post(request, gym_class_id):
     return redirect(reverse("admin_dashboard") + "?section=bookings")
 
 
-def admin_cancel_booking_post(request, booking_id):
-    current_user = models.get_logged_user(request)
-    if not current_user or current_user.role != "admin":
-        return redirect("home")
 
-    if request.method != "POST":
-        return redirect(reverse("admin_dashboard") + "?section=bookings")
-
-    booking = models.get_booking_by_id(booking_id)
-    errors = models.validate_admin_booking_cancel(booking)
-    if errors:
-        for msg in errors.values():
-            messages.error(request, msg)
-        return redirect(reverse("admin_dashboard") + "?section=bookings")
-
-    if booking:
-        models.cancel_booking_for_user(booking.user, booking.gym_class)
-        messages.success(request, "Booking cancelled successfully.")
-
-    return redirect(reverse("admin_dashboard") + "?section=bookings")
 
 
 
@@ -1022,24 +1003,7 @@ def admin_membership_plan_save(request):
 
 
 
-def admin_cancel_class_post(request, gym_class_id):
-    current_user = models.get_logged_user(request)
-    if not current_user or current_user.role != "admin":
-        return redirect("home")
 
-    if request.method != "POST":
-        return redirect(reverse("admin_dashboard") + "?section=bookings")
-
-    gym_class = models.get_gym_class_by_id(gym_class_id)
-    errors = models.validate_admin_cancel_class(gym_class)
-    if errors:
-        for msg in errors.values():
-            messages.error(request, msg)
-        return redirect(reverse("admin_dashboard") + "?section=bookings")
-
-    models.cancel_class(gym_class)
-    messages.success(request, "Class cancelled successfully.")
-    return redirect(reverse("admin_dashboard") + "?section=bookings")
 
 
 def admin_cancel_booking_post(request, booking_id):
@@ -1062,46 +1026,6 @@ def admin_cancel_booking_post(request, booking_id):
         messages.success(request, "Booking cancelled successfully.")
 
     return redirect(reverse("admin_dashboard") + "?section=bookings")
-
-
-
-def admin_membership_plan_save(request):
-    current_user = models.get_logged_user(request)
-    if not current_user or current_user.role != "admin":
-        return redirect("home")
-
-    if request.method != "POST":
-        return redirect(reverse("admin_dashboard") + "?section=plans")
-
-    plan_id = request.POST.get("plan_id") or ""
-
-    if plan_id:
-        plan = models.get_membership_plan_by_id(plan_id)
-        if plan is None:
-            messages.error(request, "Membership plan not found.")
-            return redirect(reverse("admin_dashboard") + "?section=plans")
-
-        errors = models.validate_admin_membership_plan_post(request.POST, plan_instance=plan)
-        if errors:
-            for msg in errors.values():
-                messages.error(request, msg)
-            return redirect(reverse("admin_dashboard") + "?section=plans")
-
-        models.update_admin_membership_plan_from_post(plan, request.POST)
-        messages.success(request, "Membership plan updated successfully.")
-    else:
-        errors = models.validate_admin_membership_plan_post(request.POST, plan_instance=None)
-        if errors:
-            for msg in errors.values():
-                messages.error(request, msg)
-            return redirect(reverse("admin_dashboard") + "?section=plans")
-
-        models.create_admin_membership_plan_from_post(request.POST)
-        messages.success(request, "Membership plan created successfully.")
-
-    return redirect(reverse("admin_dashboard") + "?section=plans")
-
-
 
 
 
