@@ -30,10 +30,11 @@
     border-color: var(--sgx-cyan);
     color: var(--sgx-cyan);
     font-weight: 600;
+    transition: all 0.3s ease;
 }
 
 .trainer-classes-page .trainer-form-card .btn-cyan:hover {
-    background-color: var(--sgx-cyan);
-    border-color: var(--sgx-cyan);
+    background-color: #0097a7;
+    border-color: #0097a7;
     color: #ffffff;
 }
