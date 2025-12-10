@@ -1,5 +1,6 @@
 {% extends 'layout.html' %}
 {% load static %}
+{% load tz %}
 {% block title %}Schedule{% endblock %}
 
 {% block content %}
@@ -109,7 +110,9 @@
 
 
             <div>
-                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+<p class="time mb-1">
+    {{ cls.start_time|timezone:"Asia/Jerusalem"|date:"g:i A" }}
+</p>
                 <p class="class-name mb-0">{{ cls.name }}</p>
                 <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
             </div>
@@ -195,7 +198,9 @@
 
 
             <div>
-                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+<p class="time mb-1">
+    {{ cls.start_time|timezone:"Asia/Jerusalem"|date:"g:i A" }}
+</p>
                 <p class="class-name mb-0">{{ cls.name }}</p>
                 <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
             </div>
@@ -278,7 +283,9 @@
 
 
             <div>
-                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+<p class="time mb-1">
+    {{ cls.start_time|timezone:"Asia/Jerusalem"|date:"g:i A" }}
+</p>
                 <p class="class-name mb-0">{{ cls.name }}</p>
                 <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
             </div>
@@ -362,7 +369,9 @@
 
 
             <div>
-                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+<p class="time mb-1">
+    {{ cls.start_time|timezone:"Asia/Jerusalem"|date:"g:i A" }}
+</p>
                 <p class="class-name mb-0">{{ cls.name }}</p>
                 <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
             </div>
@@ -446,7 +455,9 @@
 
 
             <div>
-                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+<p class="time mb-1">
+    {{ cls.start_time|timezone:"Asia/Jerusalem"|date:"g:i A" }}
+</p>
                 <p class="class-name mb-0">{{ cls.name }}</p>
                 <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
             </div>
@@ -529,7 +540,9 @@
 
 
             <div>
-                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+<p class="time mb-1">
+    {{ cls.start_time|timezone:"Asia/Jerusalem"|date:"g:i A" }}
+</p>
                 <p class="class-name mb-0">{{ cls.name }}</p>
                 <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
             </div>
@@ -612,7 +625,9 @@
      data-is-cancelled="{{ cls.is_cancelled }}">
 
             <div>
-                <p class="time mb-1">{{ cls.start_time|date:"g:i A" }}</p>
+<p class="time mb-1">
+    {{ cls.start_time|timezone:"Asia/Jerusalem"|date:"g:i A" }}
+</p>
                 <p class="class-name mb-0">{{ cls.name }}</p>
                 <p class="trainer mb-0 text-muted small">{{ cls.trainer_name }}</p>
             </div>

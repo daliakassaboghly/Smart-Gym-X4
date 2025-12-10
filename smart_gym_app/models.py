@@ -1,14 +1,20 @@
 from django.db import models
 from django.contrib.auth.hashers import make_password, check_password
-from datetime import datetime, timedelta, date, time
+from datetime import datetime, timedelta, date, time, timezone as dt_timezone
 from django.utils import timezone
+
 from decimal import Decimal
 from django.db.models import Case, When, IntegerField
-from django.db.models import Sum
+from django.db.models import Sum, Count
 from django.db import transaction, IntegrityError
 from django.utils.crypto import get_random_string
-from django.db.models import Avg
+import pytz
 import re
+from django.db.models import Avg
+
+LOCAL_TZ = pytz.timezone("Asia/Jerusalem")
+
+
 
 class UserManager(models.Manager):
     pass
@@ -693,41 +699,32 @@ def get_membership_plan_by_id(plan_id):
 
 
 def create_gym_class_from_post(trainer, post_data):
-    name = post_data["name"]
-    description = post_data.get("description") or ""
-    raw_start = post_data["start_time"]
-    if "T" in raw_start:
-        start_time = datetime.strptime(raw_start, "%Y-%m-%dT%H:%M")
-    else:
-        start_time = datetime.strptime(raw_start, "%Y-%m-%d %H:%M")
+    name = post_data.get("name", "").strip()
+    description = post_data.get("description", "").strip()
+    start_str = post_data.get("start_time")
+    end_str = post_data.get("end_time")
+    capacity = int(post_data.get("capacity") or 0)
+    class_type = post_data.get("class_type", "").strip()
 
-    raw_end = post_data["end_time"]
-    if "T" in raw_end:
-        end_time = datetime.strptime(raw_end, "%Y-%m-%dT%H:%M")
-    else:
-        end_time = datetime.strptime(raw_end, "%Y-%m-%d %H:%M")
+    start_naive = datetime.strptime(start_str, "%Y-%m-%dT%H:%M")
+    end_naive = datetime.strptime(end_str, "%Y-%m-%dT%H:%M")
 
-    if timezone.is_naive(start_time):
-        start_time = timezone.make_aware(
-            start_time, timezone.get_current_timezone()
-        )
+    start_local = LOCAL_TZ.localize(start_naive)
+    end_local = LOCAL_TZ.localize(end_naive)
 
-    if timezone.is_naive(end_time):
-        end_time = timezone.make_aware(
-            end_time, timezone.get_current_timezone()
-        )
-    capacity = int(post_data["capacity"])
-    class_type = post_data["class_type"]
+    start_utc = start_local.astimezone(dt_timezone.utc)
+    end_utc = end_local.astimezone(dt_timezone.utc)
+
+
     return GymClass.objects.create(
+        trainer=trainer,
         name=name,
         description=description,
-        trainer=trainer,
-        start_time=start_time,
-        end_time=end_time,
+        start_time=start_utc,
+        end_time=end_utc,
         capacity=capacity,
         class_type=class_type,
     )
-
 
 def get_gym_class_by_id(gym_class_id):
     try:
@@ -893,52 +890,32 @@ def cancel_booking_for_user(user, gym_class):
 
 
 def update_gym_class_from_post(gym_class, post_data):
-    name = post_data.get("name", gym_class.name)
-    description = post_data.get("description") or ""
+    name = post_data.get("name", "").strip()
+    description = post_data.get("description", "").strip()
+    start_str = post_data.get("start_time")
+    end_str = post_data.get("end_time")
+    capacity = int(post_data.get("capacity") or 0)
+    class_type = post_data.get("class_type", "").strip()
 
-    raw_start = post_data.get("start_time")
-    if raw_start:
-        if "T" in raw_start:
-            start_time = datetime.strptime(raw_start, "%Y-%m-%dT%H:%M")
-        else:
-            start_time = datetime.strptime(raw_start, "%Y-%m-%d %H:%M")
-    else:
-        start_time = gym_class.start_time
+    start_naive = datetime.strptime(start_str, "%Y-%m-%dT%H:%M")
+    end_naive = datetime.strptime(end_str, "%Y-%m-%dT%H:%M")
 
-
-
-    raw_end = post_data.get("end_time")
-    if raw_end:
-        if "T" in raw_end:
-            end_time = datetime.strptime(raw_end, "%Y-%m-%dT%H:%M")
-        else:
-            end_time = datetime.strptime(raw_end, "%Y-%m-%d %H:%M")
-    else:
-        end_time = gym_class.end_time
+    start_local = LOCAL_TZ.localize(start_naive)
+    end_local = LOCAL_TZ.localize(end_naive)
 
 
-    if timezone.is_naive(start_time):
-        start_time = timezone.make_aware(
-            start_time, timezone.get_current_timezone()
-        )
+    start_utc = start_local.astimezone(dt_timezone.utc)
+    end_utc = end_local.astimezone(dt_timezone.utc)
 
-    if timezone.is_naive(end_time):
-        end_time = timezone.make_aware(
-            end_time, timezone.get_current_timezone()
-        )
-
-    capacity = int(post_data.get("capacity", gym_class.capacity))
-    class_type = post_data.get("class_type", gym_class.class_type)
 
     gym_class.name = name
     gym_class.description = description
-    gym_class.start_time = start_time
-    gym_class.end_time = end_time
+    gym_class.start_time = start_utc
+    gym_class.end_time = end_utc
     gym_class.capacity = capacity
     gym_class.class_type = class_type
     gym_class.save()
     return gym_class
-
 
 
 def get_admin_dashboard_data():
@@ -948,11 +925,15 @@ def get_admin_dashboard_data():
 
     active_clients_qs = Membership.objects.filter(
         user__role="client",
-        status__in=["pending", "active"]
+        user__status="active",
+        status__in=["pending", "active"],
     ).values("user").distinct()
     active_clients_count = active_clients_qs.count()
 
-    active_coaches_count = Trainer.objects.count()
+    active_coaches_count = Trainer.objects.filter(
+        status="active",
+        user__status="active",
+    ).count()
 
     new_members_qs = Membership.objects.filter(
         created_at__year=today.year,
@@ -1380,3 +1361,271 @@ def get_client_by_id(client_id):
 def get_latest_membership_for_user(user):
     return Membership.objects.filter(user=user).order_by("-start_date").first()
 
+
+def get_booking_by_id(booking_id):
+    try:
+        return ClassBooking.objects.select_related("user", "gym_class").get(id=booking_id)
+    except ClassBooking.DoesNotExist:
+        return None
+
+
+def validate_admin_booking_cancel(booking):
+    errors = {}
+    if booking is None:
+        errors["not_found"] = "Booking not found."
+        return errors
+    gym_class = booking.gym_class
+    now = timezone.now()
+    if gym_class.start_time <= now:
+        errors["start_time"] = "You cannot cancel a booking for a class that has already started."
+    return errors
+
+
+def validate_admin_cancel_class(gym_class):
+    errors = {}
+    if gym_class is None:
+        errors["not_found"] = "Class not found."
+        return errors
+    now = timezone.now()
+    if gym_class.start_time <= now:
+        errors["start_time"] = "You cannot cancel a class that has already started."
+    if gym_class.status == "cancelled":
+        errors["status"] = "This class is already cancelled."
+    return errors
+
+
+
+def get_admin_bookings_data():
+    classes_qs = GymClass.objects.select_related("trainer__user").order_by("-start_time")
+    bookings_qs = ClassBooking.objects.filter(gym_class__in=classes_qs).select_related("user")
+
+    bookings_by_class = {}
+    for b in bookings_qs:
+        class_id = b.gym_class_id
+        if class_id not in bookings_by_class:
+            bookings_by_class[class_id] = []
+        bookings_by_class[class_id].append(b)
+
+    for key in bookings_by_class.keys():
+        bookings_by_class[key].sort(key=lambda b: b.booking_time)
+
+    now = timezone.now()
+    classes_list = []
+    for cls in classes_qs:
+        class_bookings = bookings_by_class.get(cls.id, [])
+        booked_count = 0
+        for b in class_bookings:
+            if b.status in ["booked", "pending"]:
+                booked_count += 1
+        spots_left = cls.capacity - booked_count
+        status = cls.status
+        has_started = cls.start_time <= now
+        is_cancelled = status == "cancelled"
+        trainer_name = ""
+        if hasattr(cls.trainer, "user"):
+            trainer_name = cls.trainer.user.full_name
+
+        classes_list.append(
+            {
+                "id": cls.id,
+                "name": cls.name,
+                "trainer_name": trainer_name,
+                "start_time": cls.start_time,
+                "end_time": cls.end_time,
+                "capacity": cls.capacity,
+                "booked_count": booked_count,
+                "spots_left": spots_left,
+                "status": status,
+                "has_started": has_started,
+                "is_cancelled": is_cancelled,
+                "bookings": class_bookings,
+            }
+        )
+
+    return classes_list
+
+
+
+def validate_admin_membership_plan_post(post_data, plan_instance=None):
+    return MembershipPlan.objects.validate_create(post_data)
+
+
+def create_admin_membership_plan_from_post(post_data):
+    return create_membership_plan_from_post(post_data)
+
+
+def update_admin_membership_plan_from_post(plan, post_data):
+    name = (post_data.get("name") or "").strip()
+    plan_type = (post_data.get("plan_type") or "").strip()
+    description = (post_data.get("description") or "").strip()
+    price_raw = (post_data.get("price") or "").strip()
+    price = Decimal(price_raw)
+
+    duration_days = 0
+    sessions_count = None
+
+    if plan_type == "time":
+        duration_raw = post_data.get("duration_days") or "0"
+        duration_days = int(duration_raw)
+        sessions_count = None
+
+    if plan_type == "sessions":
+        sessions_raw = post_data.get("sessions_count") or "0"
+        sessions_count = int(sessions_raw)
+        duration_days = 0
+
+    plan.name = name
+    plan.plan_type = plan_type
+    plan.description = description
+    plan.price = price
+    plan.duration_days = duration_days
+    plan.sessions_count = sessions_count
+    plan.save()
+    return plan
+
+
+
+def get_admin_revenue_data():
+    now = timezone.now()
+    today = now.date()
+    thirty_days_ago = today - timedelta(days=30)
+
+    total_revenue = Membership.objects.aggregate(
+        total=Sum("plan__price")
+    )["total"] or Decimal("0.00")
+
+    revenue_this_year = Membership.objects.filter(
+        created_at__year=today.year
+    ).aggregate(
+        total=Sum("plan__price")
+    )["total"] or Decimal("0.00")
+
+    revenue_this_month = Membership.objects.filter(
+        created_at__year=today.year,
+        created_at__month=today.month
+    ).aggregate(
+        total=Sum("plan__price")
+    )["total"] or Decimal("0.00")
+
+    revenue_last_30_days = Membership.objects.filter(
+        created_at__date__gte=thirty_days_ago,
+        created_at__date__lte=today
+    ).aggregate(
+        total=Sum("plan__price")
+    )["total"] or Decimal("0.00")
+
+    total_memberships = Membership.objects.count()
+
+    plan_revenue_qs = Membership.objects.filter(
+        plan__isnull=False
+    ).values(
+        "plan__name"
+    ).annotate(
+        total_revenue=Sum("plan__price"),
+        memberships_count=Count("id"),
+    ).order_by("-total_revenue")
+
+    revenue_by_plan = []
+    for row in plan_revenue_qs:
+        revenue_by_plan.append(
+            {
+                "plan_name": row["plan__name"],
+                "total_revenue": row["total_revenue"] or Decimal("0.00"),
+                "memberships_count": row["memberships_count"],
+            }
+        )
+
+    return {
+        "total_revenue": total_revenue,
+        "revenue_this_year": revenue_this_year,
+        "revenue_this_month": revenue_this_month,
+        "revenue_last_30_days": revenue_last_30_days,
+        "total_memberships": total_memberships,
+        "revenue_by_plan": revenue_by_plan,
+    }
+
+
+def get_client_dashboard_data(user):
+    now = timezone.now()
+    membership = get_user_active_membership(user)
+    today_classes = get_today_classes()
+    upcoming_bookings = ClassBooking.objects.filter(
+        user=user,
+        status="booked",
+        gym_class__start_time__gte=now,
+    ).select_related("gym_class").order_by("gym_class__start_time")[:3]
+    visits_this_month = Attendance.objects.filter(
+        user=user,
+        attendance_time__year=now.year,
+        attendance_time__month=now.month,
+        status="present",
+    ).count()
+    visits_limit = None
+    if membership and membership.plan.plan_type == "sessions" and membership.plan.sessions_count:
+        visits_limit = membership.plan.sessions_count
+    total_booked = ClassBooking.objects.filter(user=user, status="booked").count()
+    attendance_rate = None
+    if total_booked > 0:
+        total_present = Attendance.objects.filter(user=user, status="present").count()
+        attendance_rate = int(round((total_present * 100) / total_booked))
+    return {
+        "active_membership": membership,
+        "today_classes": today_classes,
+        "upcoming_bookings": upcoming_bookings,
+        "visits_this_month": visits_this_month,
+        "visits_limit": visits_limit,
+        "attendance_rate": attendance_rate,
+    }
+
+
+
+def get_coach_dashboard_data(user):
+    trainer = get_trainer_for_user(user)
+    if trainer is None:
+        return {
+            "trainer": None,
+            "today_trainer_classes": [],
+            "upcoming_trainer_classes": [],
+            "trainer_total_classes_this_month": 0,
+            "trainer_total_unique_clients_this_month": 0,
+        }
+
+    now = timezone.now()
+    today = now.date()
+
+    start_today = datetime.combine(today, time.min)
+    start_today = timezone.make_aware(start_today, timezone.get_current_timezone())
+    end_today = start_today + timedelta(days=1)
+
+    today_trainer_classes = GymClass.objects.filter(
+        trainer=trainer,
+        start_time__gte=start_today,
+        start_time__lt=end_today,
+    ).order_by("start_time")
+
+    upcoming_trainer_classes = GymClass.objects.filter(
+        trainer=trainer,
+        start_time__gte=now,
+    ).order_by("start_time")[:5]
+
+    classes_this_month_qs = GymClass.objects.filter(
+        trainer=trainer,
+        start_time__year=today.year,
+        start_time__month=today.month,
+    )
+    trainer_total_classes_this_month = classes_this_month_qs.count()
+
+    trainer_total_unique_clients_this_month = Attendance.objects.filter(
+        gym_class__trainer=trainer,
+        attendance_time__year=today.year,
+        attendance_time__month=today.month,
+        status="present",
+    ).values("user_id").distinct().count()
+
+    return {
+        "trainer": trainer,
+        "today_trainer_classes": today_trainer_classes,
+        "upcoming_trainer_classes": upcoming_trainer_classes,
+        "trainer_total_classes_this_month": trainer_total_classes_this_month,
+        "trainer_total_unique_clients_this_month": trainer_total_unique_clients_this_month,
+    }

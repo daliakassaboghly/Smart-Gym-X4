@@ -40,17 +40,20 @@ def auth_view(request):
             user = models.authenticate_user(email, password)
 
             if user:
-                request.session['user_id'] = user.id
-                request.session['role'] = user.role
-                pending_plan_id = request.session.pop('pending_membership_plan_id', None)
-                if pending_plan_id and user.role == "client":
-                    return redirect('membership_confirm_get', plan_id=pending_plan_id)
-                if user.role == 'admin':
-                    return redirect('admin_dashboard')
-                elif user.role == 'coach':
-                    return redirect('home')
+                if user.status != "active":
+                    login_errors.append("Your account is not active. Please contact support.")
                 else:
-                    return redirect('home')
+                    request.session['user_id'] = user.id
+                    request.session['role'] = user.role
+                    pending_plan_id = request.session.pop('pending_membership_plan_id', None)
+                    if pending_plan_id and user.role == "client":
+                        return redirect('membership_confirm_get', plan_id=pending_plan_id)
+                    if user.role == 'admin':
+                        return redirect('admin_dashboard')
+                    elif user.role == 'coach':
+                        return redirect('home')
+                    else:
+                        return redirect('home')
             else:
                 login_errors.append('Invalid email or password.')
 
@@ -294,6 +297,8 @@ def trainer_classes_calendar_view(request):
     prev_week_start = week_start - timedelta(days=7)
     next_week_start = week_start + timedelta(days=7)
 
+    now = timezone.localtime()
+    print(now)
     context = {
         "trainer": trainer,
         "classes": classes,
@@ -301,6 +306,7 @@ def trainer_classes_calendar_view(request):
         "week_end": week_end,
         "prev_week_start": prev_week_start,
         "next_week_start": next_week_start,
+        "now": now,
     }
 
     return render(request, "trainer_classes_calendar.html", context)
@@ -521,11 +527,21 @@ def trainer_attendance_get(request, gym_class_id):
         for key in errors:
             messages.error(request, errors[key])
         return redirect("trainer_classes_calendar")
+
     bookings = models.get_class_bookings_for_attendance(gym_class)
     attendance_records = models.get_attendance_for_class(gym_class)
+
     attendance_by_user = {}
     for a in attendance_records:
         attendance_by_user[a.user_id] = a
+
+    for b in bookings:
+        existing_attendance = attendance_by_user.get(b.user_id)
+        if existing_attendance:
+            b.existing_status = existing_attendance.status
+        else:
+            b.existing_status = ""
+
     context = {
         "trainer": trainer,
         "gym_class": gym_class,
@@ -671,13 +687,25 @@ def profile_edit_view(request):
 def dashboard_view(request):
     if "user_id" not in request.session:
         return redirect("login")
+
     current_user = models.get_current_user(request.session["user_id"])
-    data = models.get_user_dashboard_data(current_user)
+    if current_user is None:
+        return redirect("login")
+
+    if current_user.role == "coach":
+        data = models.get_coach_dashboard_data(current_user)
+        dashboard_role = "coach"
+    else:
+        data = models.get_client_dashboard_data(current_user)
+        dashboard_role = "client"
+
     context = {
         "current_user": current_user,
+        "dashboard_role": dashboard_role,
     }
     context.update(data)
     return render(request, "user_dashboard.html", context)
+
 
 
 def class_booking_cancel_post(request):
@@ -809,6 +837,8 @@ def admin_dashboard_view(request):
     coaches = models.get_admin_coaches_list()
     clients = models.get_admin_clients_list()
     membership_plans = models.get_all_membership_plans()
+    bookings_classes = models.get_admin_bookings_data()
+    revenue_data = models.get_admin_revenue_data()
 
     section = request.GET.get("section", "dashboard")
 
@@ -817,9 +847,12 @@ def admin_dashboard_view(request):
         "coaches": coaches,
         "clients": clients,
         "membership_plans": membership_plans,
+        "bookings_classes": bookings_classes,
+        "revenue_data": revenue_data,
         "section": section,
     }
     return render(request, "admin_dashboard.html", context)
+
 
 def admin_coach_save_post(request):
     if request.method != "POST":
@@ -840,7 +873,27 @@ def admin_coach_save_post(request):
         return redirect(reverse("admin_dashboard") + "?section=coaches")
 
     if trainer:
-        models.update_admin_coach_from_post(trainer, request.POST)
+        old_status = trainer.status
+        updated_trainer = models.update_admin_coach_from_post(trainer, request.POST)
+
+        if old_status == "pending" and updated_trainer.status == "active":
+            try:
+                send_mail(
+                    "Your SmartGym X4 coach account has been approved",
+                    f"Dear {updated_trainer.user.full_name},\n\n"
+                    "Your coach account on SmartGym X4 has been approved.\n"
+                    "You can now log in and start using the platform.\n\n"
+                    "Best regards,\nSmartGym X4 Team",
+                    "SmartGym X4 <hello@resend.dev>",
+                    [updated_trainer.user.email],
+                    fail_silently=False,
+                )
+            except Exception:
+                messages.error(
+                    request,
+                    "Coach status updated, but the approval email could not be sent."
+                )
+
         messages.success(request, "Coach updated successfully.")
     else:
         models.create_admin_coach_from_post(request.POST)
@@ -883,6 +936,97 @@ def admin_client_save(request):
         messages.success(request, "Client created successfully.")
 
     return redirect(reverse("admin_dashboard") + "?section=clients")
+
+
+def admin_cancel_class_post(request, gym_class_id):
+    current_user = models.get_logged_user(request)
+    if not current_user or current_user.role != "admin":
+        return redirect("home")
+
+    if request.method != "POST":
+        return redirect(reverse("admin_dashboard") + "?section=bookings")
+
+    gym_class = models.get_gym_class_by_id(gym_class_id)
+    errors = models.validate_admin_cancel_class(gym_class)
+    if errors:
+        for msg in errors.values():
+            messages.error(request, msg)
+        return redirect(reverse("admin_dashboard") + "?section=bookings")
+
+    models.cancel_class(gym_class)
+    messages.success(request, "Class cancelled successfully.")
+    return redirect(reverse("admin_dashboard") + "?section=bookings")
+
+
+
+
+
+
+def admin_membership_plan_save(request):
+    current_user = models.get_logged_user(request)
+    if not current_user or current_user.role != "admin":
+        return redirect("home")
+
+    if request.method != "POST":
+        return redirect(reverse("admin_dashboard") + "?section=plans")
+
+    plan_id = request.POST.get("plan_id") or ""
+
+    if plan_id:
+        plan = models.get_membership_plan_by_id(plan_id)
+        if plan is None:
+            messages.error(request, "Membership plan not found.")
+            return redirect(reverse("admin_dashboard") + "?section=plans")
+
+        errors = models.validate_admin_membership_plan_post(request.POST, plan_instance=plan)
+        if errors:
+            for msg in errors.values():
+                messages.error(request, msg)
+            return redirect(reverse("admin_dashboard") + "?section=plans")
+
+        models.update_admin_membership_plan_from_post(plan, request.POST)
+        messages.success(request, "Membership plan updated successfully.")
+    else:
+        errors = models.validate_admin_membership_plan_post(request.POST, plan_instance=None)
+        if errors:
+            for msg in errors.values():
+                messages.error(request, msg)
+            return redirect(reverse("admin_dashboard") + "?section=plans")
+
+        models.create_admin_membership_plan_from_post(request.POST)
+        messages.success(request, "Membership plan created successfully.")
+
+    return redirect(reverse("admin_dashboard") + "?section=plans")
+
+
+
+
+
+
+
+
+
+def admin_cancel_booking_post(request, booking_id):
+    current_user = models.get_logged_user(request)
+    if not current_user or current_user.role != "admin":
+        return redirect("home")
+
+    if request.method != "POST":
+        return redirect(reverse("admin_dashboard") + "?section=bookings")
+
+    booking = models.get_booking_by_id(booking_id)
+    errors = models.validate_admin_booking_cancel(booking)
+    if errors:
+        for msg in errors.values():
+            messages.error(request, msg)
+        return redirect(reverse("admin_dashboard") + "?section=bookings")
+
+    if booking:
+        models.cancel_booking_for_user(booking.user, booking.gym_class)
+        messages.success(request, "Booking cancelled successfully.")
+
+    return redirect(reverse("admin_dashboard") + "?section=bookings")
+
 
 
 def rate_trainer(request, trainer_id):

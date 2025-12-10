@@ -1,0 +1,139 @@
+{% extends "layout.html" %}
+{% load static %}
+
+{% block title %}Take attendance{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="attendance-card">
+        <h5 class="mb-3 fw-bold">
+            {{ gym_class.start_time|date:"M d, Y" }} – {{ gym_class.start_time|date:"g:i A" }}
+            {{ gym_class.name }} ({{ bookings|length }} booked)
+        </h5>
+        <p class="text-muted">Coach: {{ trainer.user.full_name }}</p>
+
+        <form method="post" action="{% url 'trainer_attendance_post' %}">
+            {% csrf_token %}
+            <input type="hidden" name="gym_class_id" value="{{ gym_class.id }}">
+
+            <div class="d-flex justify-content-between mb-4">
+                <button id="markAllBtn" type="button" class="btn btn-light btn-big">
+                    Mark All Present
+                </button>
+                <button type="button" class="btn btn-light btn-big">
+                    Manual Mode
+                </button>
+            </div>
+
+            {% if bookings %}
+                {% for booking in bookings %}
+                <div class="row align-items-center student-row" data-id="{{ booking.user.id }}">
+                    <div class="col-4 fw-semibold">
+                        {{ booking.user.full_name }}
+                    </div>
+                    <div class="col-8 d-flex gap-2">
+                        <button
+                            type="button"
+                            class="btn btn-present w-50 status-btn {% if booking.existing_status == 'present' %}active{% endif %}"
+                            data-status="present"
+                        >
+                            Present
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-absent w-50 status-btn {% if booking.existing_status == 'absent' %}active{% endif %}"
+                            data-status="absent"
+                        >
+                            Absent
+                        </button>
+                    </div>
+                    <input
+                        type="hidden"
+                        name="attendance_{{ booking.user.id }}"
+                        class="attendance-input"
+                        value="{% if booking.existing_status %}{{ booking.existing_status }}{% else %}absent{% endif %}"
+                    >
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-muted">
+                    No bookings for this class.
+                </p>
+            {% endif %}
+
+            <div class="text-center mt-4">
+                <button type="submit" class="btn btn-primary btn-big w-100">
+                    Save Attendance
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+    .attendance-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 25px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    }
+    .btn-present {
+        background: #c5f6c7 !important;
+        color: #0f5132;
+    }
+    .btn-absent {
+        background: #f8cccc !important;
+        color: #842029;
+    }
+    .btn-big {
+        padding: 10px 20px;
+        font-size: 15px;
+        font-weight: 600;
+    }
+    .student-row {
+        border-bottom: 1px solid #eee;
+        padding: 10px 0;
+    }
+    .status-btn.active {
+        box-shadow: 0 0 0 2px rgba(13,110,253,0.4);
+    }
+</style>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        var statusButtons = document.querySelectorAll(".status-btn");
+        statusButtons.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                var row = btn.closest(".student-row");
+                var hiddenInput = row.querySelector(".attendance-input");
+
+                row.querySelectorAll(".status-btn").forEach(function (b) {
+                    b.classList.remove("active");
+                });
+
+                btn.classList.add("active");
+                hiddenInput.value = btn.dataset.status;
+            });
+        });
+
+        var markAllBtn = document.getElementById("markAllBtn");
+        if (markAllBtn) {
+            markAllBtn.addEventListener("click", function () {
+                document.querySelectorAll(".student-row").forEach(function (row) {
+                    var presentBtn = row.querySelector('[data-status="present"]');
+                    var hiddenInput = row.querySelector(".attendance-input");
+
+                    row.querySelectorAll(".status-btn").forEach(function (b) {
+                        b.classList.remove("active");
+                    });
+
+                    if (presentBtn && hiddenInput) {
+                        presentBtn.classList.add("active");
+                        hiddenInput.value = "present";
+                    }
+                });
+            });
+        }
+    });
+</script>
+{% endblock %}

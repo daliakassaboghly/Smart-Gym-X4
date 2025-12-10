@@ -9,71 +9,144 @@
     <div class="dashboard-hero">
         <h1>Welcome back, {{ current_user.full_name }}!</h1>
 
-        {% if active_membership %}
-            <p>
-                Membership: {{ active_membership.plan.name }}
-                {% if active_membership.plan.plan_type == "time" %}
-                    ({{ active_membership.plan.duration_days }} days)
-                {% elif active_membership.plan.plan_type == "sessions" %}
-                    ({{ active_membership.plan.sessions_count }} sessions)
-                {% endif %}
-            </p>
-            <p>
-                {% if active_membership.end_date %}
-                    Expires: {{ active_membership.end_date|date:"M d, Y" }}
-                {% endif %}
-                {% if visits_limit %}
-                    | Visits this month: {{ visits_this_month }}/{{ visits_limit }}
-                {% else %}
-                    | Visits this month: {{ visits_this_month }}
-                {% endif %}
-            </p>
+        {% if dashboard_role == "coach" %}
+            {% if trainer %}
+                <p>
+                    Role: Coach
+                    {% if trainer.specialization %}
+                        · {{ trainer.specialization }}
+                    {% endif %}
+                </p>
+                <p>
+                    Classes this month: {{ trainer_total_classes_this_month }}
+                    | Unique clients this month: {{ trainer_total_unique_clients_this_month }}
+                </p>
+            {% else %}
+                <p>Your coach profile is not set up yet.</p>
+            {% endif %}
         {% else %}
-            <p>You do not have an active membership yet.</p>
-            <a href="{% url 'membership_plans' %}" class="primary-button">View membership plans</a>
+            {% if active_membership %}
+                <p>
+                    Membership: {{ active_membership.plan.name }}
+                    {% if active_membership.plan.plan_type == "time" %}
+                        ({{ active_membership.plan.duration_days }} days)
+                    {% elif active_membership.plan.plan_type == "sessions" %}
+                        ({{ active_membership.plan.sessions_count }} sessions)
+                    {% endif %}
+                </p>
+                <p>
+                    {% if active_membership.end_date %}
+                        Expires: {{ active_membership.end_date|date:"M d, Y" }}
+                    {% endif %}
+                    {% if visits_limit %}
+                        | Visits this month: {{ visits_this_month }}/{{ visits_limit }}
+                    {% else %}
+                        | Visits this month: {{ visits_this_month }}
+                    {% endif %}
+                </p>
+                {% if attendance_rate %}
+                    <p>
+                        Attendance rate: {{ attendance_rate }}%
+                    </p>
+                {% endif %}
+            {% else %}
+                <p>You do not have an active membership yet.</p>
+                <a href="{% url 'membership_plans' %}" class="primary-button">View membership plans</a>
+            {% endif %}
         {% endif %}
     </div>
 
-    <div class="dashboard-grid">
-        <section class="dashboard-card">
-            <h2>Today's Classes</h2>
-            {% if today_classes %}
-                <ul>
-                    {% for c in today_classes|slice:":3" %}
-                        <li>
-                            {{ c.start_time|date:"g:i A" }} · {{ c.name }}
-                        </li>
-                    {% endfor %}
-                </ul>
-            {% else %}
-                <p>No classes scheduled for today.</p>
-            {% endif %}
-            <a href="{% url 'classes_list' %}" class="link-button">View full schedule</a>
-        </section>
+    {% if dashboard_role == "coach" %}
+        <div class="dashboard-grid">
+            <section class="dashboard-card">
+                <h2>Today's Classes I Teach</h2>
+                {% if today_trainer_classes %}
+                    <ul>
+                        {% for c in today_trainer_classes %}
+                            <li>
+                                {{ c.start_time|date:"g:i A" }} · {{ c.name }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p>No classes scheduled for today.</p>
+                {% endif %}
+                <a href="{% url 'trainer_classes_calendar' %}" class="link-button">
+                    View full teaching schedule
+                </a>
+            </section>
 
-        <section class="dashboard-card">
-            <h2>Upcoming Bookings</h2>
-            {% if upcoming_bookings %}
-                <ul>
-                    {% for booking in upcoming_bookings %}
-                        <li>
-                            {{ booking.gym_class.start_time|date:"M d, g:i A" }} · {{ booking.gym_class.name }}
-                        </li>
-                    {% endfor %}
-                </ul>
-            {% else %}
-                <p>You have no upcoming bookings.</p>
-            {% endif %}
-        </section>
+            <section class="dashboard-card">
+                <h2>Upcoming Classes</h2>
+                {% if upcoming_trainer_classes %}
+                    <ul>
+                        {% for c in upcoming_trainer_classes %}
+                            <li>
+                                {{ c.start_time|date:"M d, g:i A" }} · {{ c.name }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p>No upcoming classes.</p>
+                {% endif %}
+            </section>
 
-        <section class="dashboard-card">
-            <h2>My Progress</h2>
-            {% if attendance_rate %}
-                <p>Attendance rate: {{ attendance_rate }}%</p>
-            {% else %}
-                <p>Attend your first class to see your progress.</p>
-            {% endif %}
-        </section>
-    </div>
+            <section class="dashboard-card">
+                <h2>Coach Overview</h2>
+                {% if trainer %}
+                    <p>Status: {{ trainer.status|title }}</p>
+                    <p>Classes this month: {{ trainer_total_classes_this_month }}</p>
+                    <p>Unique clients this month: {{ trainer_total_unique_clients_this_month }}</p>
+                    <a href="{% url 'profile' %}" class="link-button">View profile</a>
+                {% else %}
+                    <p>Your coach profile is not available.</p>
+                    <a href="{% url 'profile' %}" class="link-button">Go to profile</a>
+                {% endif %}
+            </section>
+        </div>
+    {% else %}
+        <div class="dashboard-grid">
+            <section class="dashboard-card">
+                <h2>Today's Classes</h2>
+                {% if today_classes %}
+                    <ul>
+                        {% for c in today_classes|slice:":3" %}
+                            <li>
+                                {{ c.start_time|date:"g:i A" }} · {{ c.name }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p>No classes scheduled for today.</p>
+                {% endif %}
+                <a href="{% url 'classes_list' %}" class="link-button">View full schedule</a>
+            </section>
+
+            <section class="dashboard-card">
+                <h2>Upcoming Bookings</h2>
+                {% if upcoming_bookings %}
+                    <ul>
+                        {% for booking in upcoming_bookings %}
+                            <li>
+                                {{ booking.gym_class.start_time|date:"M d, g:i A" }} · {{ booking.gym_class.name }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p>You have no upcoming bookings.</p>
+                {% endif %}
+            </section>
+
+            <section class="dashboard-card">
+                <h2>My Progress</h2>
+                {% if attendance_rate %}
+                    <p>Attendance rate: {{ attendance_rate }}%</p>
+                    <p>Visits this month: {{ visits_this_month }}{% if visits_limit %}/{{ visits_limit }}{% endif %}</p>
+                {% else %}
+                    <p>Attend your first class to see your progress.</p>
+                {% endif %}
+            </section>
+        </div>
+    {% endif %}
 </div>
 {% endblock %}
