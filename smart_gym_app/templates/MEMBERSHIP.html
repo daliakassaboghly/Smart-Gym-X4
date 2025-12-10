@@ -56,9 +56,9 @@
         {% if user.is_authenticated or 'user_id' in request.session %}
         <a href="{% if user.is_authenticated or 'user_id' in request.session %}
             /trainers/
-         {% else %}
+        {% else %}
             {% url 'login' %}?tab=register
-         {% endif %}" class="btn-link">
+        {% endif %}" class="btn-link">
             <button>Meet Our Trainers</button>
         </a>
         {% endif %}
