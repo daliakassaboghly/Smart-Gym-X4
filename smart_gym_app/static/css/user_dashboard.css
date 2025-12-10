@@ -1,150 +1,173 @@
+:root {
+    --sgx-cyan: #06b6d4;
+    --sgx-cyan-dark: #0891b2;
+    --sgx-dark-bg: #0f172a;
+    --sgx-light-bg: #f1f5f9;
+    --sgx-card-bg: #ffffff;
+    --sgx-text-main: #1e293b;
+    --sgx-text-muted: #64748b;
+    --sgx-border-radius: 16px;
+}
+
+body {
+    background-color: var(--sgx-light-bg);
+    color: var(--sgx-text-main);
+}
+
 .dashboard-page {
-    max-width: 1100px;
-    margin: 2.5rem auto;
-    padding: 0 1.5rem 3rem;
-    color: var(--sgx-text-color);
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    max-width: 1200px;
+    margin: 2rem auto;
+    padding: 0 1.5rem;
+    min-height: 80vh;
 }
 
 .dashboard-hero {
-    background-color: #ffffff;
-    border-radius: 1rem;
-    padding: 2rem;
-    margin-bottom: 2rem;
-    box-shadow: 0 10px 20px rgba(15, 23, 42, 0.06);
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
+    background: linear-gradient(135deg, var(--sgx-dark-bg) 0%, #1e293b 100%);
+    color: #ffffff;
+    padding: 3rem;
+    border-radius: var(--sgx-border-radius);
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15);
+    margin-bottom: 2.5rem;
+    position: relative;
+    overflow: hidden;
+}
+
+.dashboard-hero::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 150px;
+    height: 100%;
+    background: linear-gradient(to left, rgba(6, 182, 212, 0.1), transparent);
+    pointer-events: none;
 }
 
 .dashboard-hero h1 {
-    font-size: 1.8rem;
+    font-size: 2rem;
     font-weight: 700;
-    margin-bottom: 0.25rem;
+    margin-bottom: 1rem;
+    color: #ffffff;
 }
 
 .dashboard-hero p {
-    font-size: 0.95rem;
-    color: #4b5563;
-}
-
-.dashboard-hero .primary-button {
-    align-self: flex-start;
-    margin-top: 0.75rem;
+    font-size: 1.1rem;
+    color: #cbd5e1;
+    margin-bottom: 0.5rem;
+    line-height: 1.6;
 }
 
 .dashboard-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
     gap: 1.5rem;
-    margin-bottom: 2rem;
 }
 
 .dashboard-card {
-    background-color: #ffffff;
-    border-radius: 0.9rem;
-    padding: 1.5rem;
-    box-shadow: 0 8px 16px rgba(15, 23, 42, 0.05);
+    background-color: var(--sgx-card-bg);
+    border-radius: var(--sgx-border-radius);
+    padding: 2rem;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+}
+
+.dashboard-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    border-color: var(--sgx-cyan);
 }
 
 .dashboard-card h2 {
-    font-size: 1.1rem;
-    font-weight: 600;
-    margin-bottom: 0.25rem;
-}
-
-.dashboard-card p,
-.dashboard-card li {
-    font-size: 0.9rem;
-    color: #4b5563;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--sgx-dark-bg);
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 2px solid var(--sgx-light-bg);
 }
 
 .dashboard-card ul {
     list-style: none;
-    padding-left: 0;
-    margin: 0.25rem 0 0;
+    padding: 0;
+    margin: 0 0 1.5rem 0;
+    flex-grow: 1;
 }
 
-.dashboard-card ul li + li {
-    margin-top: 0.35rem;
-}
-
-.dashboard-actions {
+.dashboard-card li {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid #f1f5f9;
+    color: var(--sgx-text-main);
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    justify-content: flex-start;
+    align-items: center;
+    font-size: 0.95rem;
 }
 
-.primary-button,
-.secondary-button,
-.link-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0.6rem 1.2rem;
-    border-radius: 999px;
-    font-size: 0.9rem;
-    font-weight: 600;
-    text-decoration: none;
-    border: 1px solid transparent;
-    cursor: pointer;
-    transition: all 0.2s ease;
+.dashboard-card li:last-child {
+    border-bottom: none;
+}
+
+.dashboard-card li::before {
+    content: "•";
+    color: var(--sgx-cyan);
+    font-weight: bold;
+    font-size: 1.2rem;
+    margin-right: 0.75rem;
+}
+
+.dashboard-card p {
+    color: var(--sgx-text-muted);
+    line-height: 1.6;
 }
 
 .primary-button {
+    display: inline-block;
     background-color: var(--sgx-cyan);
-    border-color: var(--sgx-cyan);
     color: #ffffff;
+    padding: 0.75rem 1.5rem;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: 600;
+    transition: background-color 0.2s;
+    border: none;
+    cursor: pointer;
+    margin-top: 1rem;
 }
 
 .primary-button:hover {
-    background-color: #0e7490;
-    border-color: #0e7490;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 6px rgba(6, 182, 212, 0.4);
-}
-
-.secondary-button {
-    background-color: #ffffff;
-    border-color: #e5e7eb;
-    color: #111827;
-}
-
-.secondary-button:hover {
-    border-color: var(--sgx-cyan);
-    color: var(--sgx-cyan);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 8px rgba(15, 23, 42, 0.06);
+    background-color: var(--sgx-cyan-dark);
 }
 
 .link-button {
-    background-color: transparent;
-    border-color: transparent;
-    color: var(--sgx-cyan);
-    padding-left: 0;
-    padding-right: 0;
+    display: inline-block;
+    margin-top: auto;
+    color: var(--sgx-cyan-dark);
+    font-weight: 600;
+    text-decoration: none;
+    font-size: 0.95rem;
+    padding: 0.5rem 0;
+    transition: color 0.2s;
+    border-bottom: 2px solid transparent;
+    width: fit-content;
 }
 
 .link-button:hover {
-    color: #0e7490;
-    transform: translateY(-1px);
+    color: var(--sgx-cyan);
+    border-bottom-color: var(--sgx-cyan);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 768px) {
+    .dashboard-hero {
+        padding: 2rem;
+    }
+
+    .dashboard-hero h1 {
+        font-size: 1.75rem;
+    }
+
     .dashboard-grid {
         grid-template-columns: 1fr;
-    }
-
-    .dashboard-page {
-        margin-top: 1.5rem;
-        padding: 0 1rem 2rem;
-    }
-
-    .dashboard-hero {
-        padding: 1.5rem;
     }
 }
