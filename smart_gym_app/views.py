@@ -1,6 +1,6 @@
 import json
 from django.http import JsonResponse
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib import messages
 from datetime import datetime, timedelta, date, time
 from django.utils import timezone
@@ -8,7 +8,9 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.core.mail import send_mail, BadHeaderError
 from .forms import CoachProfileForm, ContactForm, ProfileUpdateForm
+from django.contrib.auth.decorators import login_required
 from .utils.email_validator import EmailValidator
+from django.db.models import Avg, Count
 import requests
 from smart_gym_project import settings
 from . import models
@@ -390,7 +392,6 @@ def classes_list_view(request, trainer_id=None):
     return render(request, "classes_list.html", context)
 
 
-
 def class_booking_post(request):
     if request.method != "POST":
         return redirect("classes_list")
@@ -479,11 +480,28 @@ Message:
     return render(request, 'contact_page.html', {'form': form})
 
 def trainers_list_view(request):
-    trainers = models.Trainer.objects.all().select_related('user')
+    from django.db.models import Avg, Count
     
-    context = {
-        'trainers': trainers,
-    }
+    trainers = models.Trainer.objects.select_related('user').all()
+    
+    for trainer in trainers:
+        trainer_with_stats = models.Trainer.objects.filter(
+            id=trainer.id
+        ).annotate(
+            avg_rating=Avg('reviews__rating'),
+            reviews_count=Count('reviews')
+        ).first()
+        
+        if trainer_with_stats.avg_rating:
+            trainer.avg_rating = round(float(trainer_with_stats.avg_rating), 1)
+        else:
+            trainer.avg_rating = 0.0
+            
+        trainer.reviews_count = trainer_with_stats.reviews_count or 0
+        
+        print(f"{trainer.user.full_name}: {trainer.avg_rating} ({trainer.reviews_count})")
+    
+    context = {'trainers': trainers}
     return render(request, 'trainers_list.html', context)
 
 def trainer_attendance_get(request, gym_class_id):
@@ -865,3 +883,83 @@ def admin_client_save(request):
         messages.success(request, "Client created successfully.")
 
     return redirect(reverse("admin_dashboard") + "?section=clients")
+
+
+def rate_trainer(request, trainer_id):
+    if 'user_id' not in request.session:
+        messages.error(request, "Please login to rate a trainer.")
+        return redirect('login') 
+    
+    try:
+        user_id = request.session['user_id']
+        current_user = models.get_current_user(user_id)
+        
+        if not current_user:
+            messages.error(request, "User not found. Please login again.")
+            del request.session['user_id']
+            return redirect('login')
+            
+    except Exception as e:
+        messages.error(request, f"Error: {str(e)}")
+        return redirect('login')
+    
+    trainer = get_object_or_404(models.Trainer, id=trainer_id)
+    
+    try:
+        existing_review = models.TrainerReview.objects.filter(
+            trainer=trainer, 
+            user=current_user
+        ).first()
+        
+        if existing_review and request.method != 'POST':
+            messages.info(request, f"You already rated this trainer: {existing_review.rating} stars")
+            context = {
+                'trainer': trainer,
+                'existing_rating': existing_review.rating,
+                'existing_comment': existing_review.comment
+            }
+            return render(request, "rate_trainer.html", context)
+            
+    except Exception as e:
+        messages.error(request, f"Error checking existing review: {str(e)}")
+    
+    if request.method == "POST":
+        rating = request.POST.get("rating")
+        comment = request.POST.get("comment", "").strip()
+        
+        if not rating:
+            messages.error(request, "Please select a rating.")
+        elif not rating.isdigit():
+            messages.error(request, "Invalid rating value.")
+        elif int(rating) < 1 or int(rating) > 5:
+            messages.error(request, "Rating must be between 1 and 5.")
+        else:
+            try:
+                existing_review = models.TrainerReview.objects.filter(
+                    trainer=trainer, 
+                    user=current_user
+                ).first()
+                
+                if existing_review:
+                    existing_review.rating = int(rating)
+                    existing_review.comment = comment
+                    existing_review.save()
+                    messages.success(request, "Your rating has been updated!")
+                else:
+                    models.TrainerReview.objects.create(
+                        trainer=trainer,
+                        user=current_user,
+                        rating=int(rating),
+                        comment=comment
+                    )
+                    messages.success(request, "Thank you! Your review has been submitted.")
+                
+                return redirect('trainers_list')
+                
+            except Exception as e:
+                messages.error(request, f"Error saving review: {str(e)}")
+    
+    context = {
+        'trainer': trainer,
+    }
+    return render(request, "rate_trainer.html", context)

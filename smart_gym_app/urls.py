@@ -25,6 +25,7 @@ urlpatterns = [
     path("trainer/classes/edit/", views.trainer_edit_class_post, name="trainer_edit_class_post"),
     path("trainer/classes/cancel/", views.trainer_cancel_class_post, name="trainer_cancel_class_post"),
     path('trainers/', views.trainers_list_view, name='trainers_list'),
+    path('rate-trainer/<int:trainer_id>/', views.rate_trainer, name='rate_trainer'),
     
     path('about/', views.about_page),
      path('profile/', views.profile_view, name='profile'),
@@ -35,7 +36,4 @@ urlpatterns = [
     path("admin_dashboard/", views.admin_dashboard_view, name="admin_dashboard"),
     path('admin_coaches/save/', views.admin_coach_save_post, name='admin_coach_save'),
     path("admin_clients/save/", views.admin_client_save, name="admin_client_save"),
-
-
-
 ]

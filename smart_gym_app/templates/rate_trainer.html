@@ -1,0 +1,151 @@
+{% extends 'layout.html' %}
+{% load static %}
+{% block title %}Rate {{ trainer.user.full_name }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <div class="card shadow border-0 rounded-4">
+                <div class="card-body p-5 text-center">
+                    {% if trainer.user.avatar %}
+                        <img src="{{ trainer.user.avatar.url }}" class="rounded-circle mb-4" width="120" height="120">
+                    {% else %}
+                        <img src="{% static 'img/default-trainer.jpg' %}" class="rounded-circle mb-4" width="120" height="120">
+                    {% endif %}
+                    
+                    <h3 class="mb-3">How was your experience with</h3>
+                    <h2 class="text-primary fw-bold mb-4">{{ trainer.user.full_name }}</h2>
+                    
+                    {% if existing_rating %}
+                    <div class="alert alert-info mb-4">
+                        <i class="bi bi-info-circle me-2"></i>
+                        Your current rating: 
+                        <span class="text-warning">
+                            {% for i in "12345"|make_list %}
+                                {% if forloop.counter <= existing_rating %}
+                                    <i class="bi bi-star-fill"></i>
+                                {% else %}
+                                    <i class="bi bi-star"></i>
+                                {% endif %}
+                            {% endfor %}
+                        </span>
+                        ({{ existing_rating }}/5)
+                        {% if existing_comment %}
+                        <div class="mt-2">
+                            <small><i>"{{ existing_comment }}"</i></small>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                    
+                    {% if messages %}
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <p class="mb-3 fw-semibold">
+                            {% if existing_rating %}Update Your Rating{% else %}Your Rating{% endif %}
+                        </p>
+                        
+                        <div class="d-flex justify-content-center gap-3 mb-4">
+                            {% for i in "12345" %}
+                            <label class="star-label">
+                                <input type="radio" name="rating" value="{{ i }}" required 
+                                       {% if existing_rating and existing_rating|stringformat:"s" == i %}checked{% endif %}>
+                                <i class="bi bi-star-fill fs-1 
+                                    {% if existing_rating and existing_rating >= i|add:"0" %}text-warning{% else %}text-muted{% endif %}"></i>
+                            </label>
+                            {% endfor %}
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">Your Review (Optional)</label>
+                            <textarea name="comment" rows="4" class="form-control" 
+                                      placeholder="Share your experience with this trainer...">{% if existing_comment %}{{ existing_comment }}{% endif %}</textarea>
+                        </div>
+                        
+                        <div class="d-flex justify-content-center gap-3">
+                            <a href="{% url 'trainers_list' %}" class="btn btn-outline-secondary btn-lg px-4 rounded-pill">
+                                Cancel
+                            </a>
+                            <button type="submit" class="btn btn-success btn-lg px-5 rounded-pill shadow">
+                                {% if existing_rating %}Update Review{% else %}Submit Review{% endif %}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.star-label { 
+    cursor: pointer; 
+    transition: transform 0.2s; 
+}
+.star-label:hover { 
+    transform: scale(1.2); 
+}
+.star-label i {
+    transition: color 0.2s;
+    color: #e4e5e9;
+}
+.star-label i.text-warning {
+    color: #ffc107 !important;
+}
+.star-label input:checked + i { 
+    text-shadow: 0 0 10px rgba(255, 193, 7, 0.5);
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const stars = document.querySelectorAll('.star-label');
+    const starIcons = document.querySelectorAll('.star-label i');
+    
+    stars.forEach((star, index) => {
+        star.addEventListener('click', function() {
+            const rating = parseInt(this.querySelector('input').value);
+            
+            starIcons.forEach((icon, iconIndex) => {
+                const starValue = iconIndex + 1;
+                
+                if (starValue <= rating) {
+                    icon.style.color = '#ffc107';
+                    icon.classList.add('text-warning');
+                    icon.classList.remove('text-muted');
+                } else {
+                    icon.style.color = '#e4e5e9';
+                    icon.classList.remove('text-warning');
+                    icon.classList.add('text-muted');
+                }
+            });
+            
+            const submitBtn = document.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = false;
+            }
+        });
+    });
+    
+    const existingRating = document.querySelector('input[name="rating"]:checked');
+    if (existingRating) {
+        existingRating.parentElement.click();
+    }
+    
+    starIcons.forEach(icon => {
+        icon.style.color = '#e4e5e9';
+        icon.classList.add('text-muted');
+    });
+});
+</script>
+{% endblock %}
