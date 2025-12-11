@@ -1028,7 +1028,6 @@ def admin_cancel_booking_post(request, booking_id):
     return redirect(reverse("admin_dashboard") + "?section=bookings")
 
 
-
 def rate_trainer(request, trainer_id):
     if 'user_id' not in request.session:
         messages.error(request, "Please login to rate a trainer.")
@@ -1042,12 +1041,28 @@ def rate_trainer(request, trainer_id):
             messages.error(request, "User not found. Please login again.")
             del request.session['user_id']
             return redirect('login')
+        
+        try:
+            user_is_trainer = models.Trainer.objects.filter(user=current_user).exists()
+            if user_is_trainer:
+                messages.error(request, "Trainers cannot rate other trainers.")
+                return redirect('trainers_list')
+        except Exception as e:
+            messages.error(request, f"Error checking user role: {str(e)}")
+            return redirect('trainers_list')
             
     except Exception as e:
         messages.error(request, f"Error: {str(e)}")
         return redirect('login')
     
     trainer = get_object_or_404(models.Trainer, id=trainer_id)
+    
+    try:
+        if models.Trainer.objects.filter(user=current_user, id=trainer_id).exists():
+            messages.error(request, "You cannot rate yourself.")
+            return redirect('trainers_list')
+    except:
+        pass
     
     try:
         existing_review = models.TrainerReview.objects.filter(

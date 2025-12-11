@@ -40,7 +40,6 @@ EMAIL_VALIDATION_ENABLED = True
 
 ALLOWED_HOSTS = []
 
-
 # Application definition
 
 INSTALLED_APPS = [
